@@ -48,7 +48,7 @@ local function gradient(parent, a, b, angle)
 end;
 
 local window = library:CreateWindow({
-    Title = "Lunal",
+    Title = "Buried",
     Subtitle = christmas and "W I N T E R" or "R E L L   S E A S",
     Size = Vector2.new(750, 500),
     Transparency = .16,
@@ -108,7 +108,7 @@ local function banner_line(text, y, pixels, color)
     line.TextXAlignment = Enum.TextXAlignment.Left;
 end;
 banner_line(christmas and "WINTER EDITION" or "CRYSTAL EDITION", 12, 10, christmas and gold or white);
-banner_line("Lunal", 39, 28, white);
+banner_line("Buried", 39, 28, white);
 banner_line("R E L L   S E A S", 65, 10, white);
 for _, title in ipairs({ "Player", "Visuals", "Misc" }) do
     create_button(shortcuts, title, function()

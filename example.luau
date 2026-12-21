@@ -2,7 +2,7 @@ local christmas = false;
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
 local library = loadstring(game:HttpGet(repo .. "Library"))();
 local window = library:CreateWindow({
-    Title = "Lunal",
+    Title = "Buried",
     Subtitle = "U I   G A L L E R Y",
     Christmas = christmas,
     StartupAnimation = true,
@@ -18,7 +18,7 @@ local activity = controls:CreateSection({ Title = "Activity", Side = "Right" });
 local palette = appearance:CreateSection({ Title = "Colors", Side = "Left" });
 local menu = appearance:CreateSection({ Title = "Window", Side = "Right" });
 
-local log = activity:CreateLog({ Size = 112, Default = { "Gallery ready" } });
+local log = activity:CreateLog({ Size = 97, Default = { "Gallery ready" } });
 local entries = {};
 local function report(message)
     if #entries >= 12 then table.remove(entries, 1):Destroy(); end;
@@ -33,13 +33,13 @@ activity:CreateButton({
     end,
 });
 
-local greeting = preview:CreateLabel({ Text = "Hello, Lunal!", Alignment = "Center" });
-local level = preview:CreateLabel({ Text = "Volume 50%" });
+local greeting = preview:CreateLabel({ Text = "Hello, Buried!", Alignment = "Center" });
+local level = preview:CreateProgress({ Text = "Volume", Default = 50 });
 local state = preview:CreateLabel({ Text = "Notifications on" });
 local enabled = true;
 local function notify()
     report("Button or keybind fired");
-    if enabled then library:Notify("Your controls are working.", 3, "Lunal"); end;
+    if enabled then library:Notify("Your controls are working.", 3, "Buried"); end;
 end;
 
 basic:CreateToggle({
@@ -57,16 +57,16 @@ basic:CreateSlider({
     Increment = 1,
     Default = 50,
     Callback = function(value)
-        level:ChangeText("Volume " .. value .. "%");
+        level:SetValue(value);
     end,
 });
 
 basic:CreateInput({
     Text = "Display name",
     Placeholder = "Name",
-    Default = "Lunal",
+    Default = "Buried",
     Callback = function(value)
-        greeting:ChangeText("Hello, " .. (value == "" and "Lunal" or value) .. "!");
+        greeting:ChangeText("Hello, " .. (value == "" and "Buried" or value) .. "!");
     end,
 });
 
@@ -110,8 +110,7 @@ choices:CreateDropdown({
 local themes = {};
 for name in pairs(library.Themes) do table.insert(themes, name); end;
 table.sort(themes);
-local theme;
-theme = palette:CreateDropdown({
+palette:CreateDropdown({
     Text = "Theme",
     Choices = themes,
     Default = library.Theme,
@@ -141,4 +140,21 @@ menu:CreateKeybind({ Text = "Toggle UI", Default = "RightShift", Callback = func
 menu:CreateButton({ Text = "Minimize", Callback = function() window:Minimize(true); end });
 menu:CreateButton({ Text = "Back to controls", Callback = function() controls.Focus(); end });
 menu:CreateButton({ Text = "Exit gallery", Callback = function() window:Exit(); end });
+local extras = appearance:CreateSection({ Title = "More controls", Side = "Right" });
+local meter = extras:CreateProgress({ Text = "Intensity", Default = 50 });
+local amount = extras:CreateStepper({
+    Text = "Level",
+    Limits = { 0, 10 },
+    Default = 5,
+    Callback = function(value) meter:SetValue(value * 10); end,
+});
+extras:CreateSegments({
+    Text = "Preset",
+    Choices = { "Low", "Mid", "High" },
+    Default = "Mid",
+    Callback = function(value)
+        local presets = { Low = 2, Mid = 5, High = 9 };
+        amount:SetValue(presets[value]);
+    end,
+});
 window:Show();
