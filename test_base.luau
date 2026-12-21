@@ -4,7 +4,7 @@ local startup_animation = true;
 local http_service = game:GetService("HttpService");
 local function get_revision()
     local ok, sha = pcall(function()
-        local url = "https://api.github.com/repos/sodawas/Buried/git/ref/heads/main";
+        local url = "https://api.github.com/repos/sodawas/Buried/git/ref/heads/main?launch=" .. tostring(os.time()) .. "-" .. tostring(math.floor(os.clock() * 1000));
         return http_service:JSONDecode(game:HttpGet(url, true)).object.sha;
     end);
     if ok and type(sha) == "string" and #sha == 40 and sha:match("^%x+$") then return sha; end;
