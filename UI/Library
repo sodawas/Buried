@@ -2315,130 +2315,90 @@ getgenv().tslib = Library;
 Library.ScreenUI = ScreenUI;
 Library.Setup = Setup;
 
-function Library:Notify(Message, Duration, Title)
-    if closed or (not Message) or (not Library.ScreenUI) then return; end;
+local notice_id = 0;
+local notices = {};
 
-    Duration = Duration or 7.5;
-    Title = Title or "Notification!";
-
-    local NotiUI;
-    if not Library.NotiUI then
-        NotiUI = Library.Create("Frame", {
-            Parent = Library.ScreenUI,
-            AnchorPoint = Vector2.new(1, 0),
-            BackgroundTransparency = 1,
-            Position = UDim2.new(1, 0, 0, 0),
-            Size = UDim2.new(0, 250, 1, 0),
+function Library:Notify(message, duration, title)
+    if closed or not message then return; end;
+    duration = math.clamp(tonumber(duration) or 5, .5, 120);
+    notice_id += 1;
+    if not self.NotiUI then
+        self.NotiUI = Library.Create("Frame", {
+            Parent = self.ScreenUI, AnchorPoint = Vector2.new(1, 1),
+            Position = UDim2.new(1, -18, 1, -18), Size = UDim2.new(1, -36, 1, -36),
+            BackgroundTransparency = 1, ZIndex = 3000,
         });
-
-        Library:ApplyPadding(NotiUI, 5);
+        Library.Create("UISizeConstraint", { Parent = self.NotiUI, MaxSize = Vector2.new(322, 4096) });
         Library.Create("UIListLayout", {
-            Parent = NotiUI,
-            HorizontalAlignment = Enum.HorizontalAlignment.Center,
-            VerticalAlignment = Enum.VerticalAlignment.Bottom,
-            Padding = UDim.new(0, 5),
+            Parent = self.NotiUI, VerticalAlignment = Enum.VerticalAlignment.Bottom,
+            SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 9),
         });
-    else
-        NotiUI = Library.NotiUI;
     end;
-
-    local Fake = Library.Create("Frame", {
-        Parent = NotiUI,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 20),
-        AutomaticSize = Enum.AutomaticSize.Y,
+    local slot = Library.Create("Frame", {
+        Parent = self.NotiUI, Size = UDim2.new(1, 0, 0, 86), BackgroundTransparency = 1,
+        LayoutOrder = notice_id, ZIndex = 3001,
     });
-
-    local NotiBack = Library.Create("Frame", {
-        Parent = Fake,
-        Position = UDim2.new(2, 0, 0, 0),
-        Size = UDim2.new(1, 0, 0, 20),
-        AutomaticSize = Enum.AutomaticSize.Y,
+    local card = Library.Create("Frame", {
+        Parent = slot, Position = UDim2.new(1, 32, 0, 0), Size = UDim2.fromScale(1, 1),
+        ZIndex = 3002, BackgroundTransparency = .03,
     }, { BackgroundColor3 = "Background" });
-
-    Library:ApplyCorner(NotiBack, 5);
-    Library:ApplyPadding(NotiBack, 5);
-    Library:ApplyStroke(NotiBack, "Highlight", 1, "Round");
-
-    local TitleLabel = Library.Create("TextLabel", {
-        Parent = NotiBack,
-        AnchorPoint = Vector2.new(0, .75),
-        BackgroundTransparency = 1,
-        Size = UDim2.new(.5, 0, 0, 20),
-        TextSize = 20,
-        RichText = true,
-        TextXAlignment = Enum.TextXAlignment.Left,
-        Text = tostring(Title),
-    }, { TextColor3 = "Text", FontFace = "NotiFont" });
-
-    Library:ApplyStroke(TitleLabel, "Highlight", 1, "Round");
-
-    local Description = Library.Create("Frame", {
-        Parent = NotiBack,
-        AnchorPoint = Vector2.new(.5, 0),
-        BackgroundTransparency = 1,
-        Position = UDim2.new(.5, 0, 0, 10),
-        Size = UDim2.new(.9, 0, 0, 20),
-        AutomaticSize = Enum.AutomaticSize.Y,
-    });
-
-    Library.Create("UIPadding", {
-        Parent = Description,
-        PaddingBottom = UDim.new(0, 20),
-    });
-
-    Library.Create("TextLabel", {
-        Parent = Description,
-        BackgroundTransparency = 1,
-        Size = UDim2.new(.9, 0, 0, 20),
-        AutomaticSize = Enum.AutomaticSize.Y,
-        TextSize = 12,
-        RichText = true,
-        Text = tostring(Message),
-        TextXAlignment = Enum.TextXAlignment.Left,
-        TextYAlignment = Enum.TextYAlignment.Top
-    }, { TextColor3 = "Text", FontFace = "Font" });
-
-    local DurationBar = Library.Create("Frame", {
-        Parent = NotiBack,
-        AnchorPoint = Vector2.new(.5, 1),
-        Position = UDim2.new(.5, 0, 1, -2),
-        Size = UDim2.new(.9, 0, 0, 5),
-    }, { BackgroundColor3 = "Background2" });
-
-    Library:ApplyCorner(DurationBar, 100);
-    Library:ApplyStroke(DurationBar, "Highlight", 1, "Round");
-
-    local Fill = Library.Create("Frame", {
-        Parent = DurationBar,
-        Size = UDim2.new(1, 0, 1, 0)
+    Library:ApplyCorner(card, 13);
+    Library:ApplyStroke(card, "Accent1", 1, "Round");
+    local badge = Library.Create("Frame", {
+        Parent = card, Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(29, 29),
+        BackgroundTransparency = .82, ZIndex = 3003,
     }, { BackgroundColor3 = "Highlight" });
-
-    Library:ApplyCorner(Fill, 100);
-
-    local Click = Library:ApplyClick(NotiBack);
-    local Tween;
-
-    task.spawn(function()
-        TweenService:Create(NotiBack, TweenInfo.new(.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-            { Position = UDim2.new(0, 0, 0, 0) }):Play();
-
-        Tween = TweenService:Create(Fill, TweenInfo.new(Duration, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut),
-            { Size = UDim2.new(0, 0, 1, 0) });
-        Tween:Play();
-        Tween.Completed:Wait();
+    Library:ApplyCorner(badge, 9);
+    local mark = ui_text(badge, "B", 0, 0, 0, 29, 16, "Highlight");
+    mark.TextXAlignment = Enum.TextXAlignment.Center;
+    Library:Register(mark, { FontFace = "NotiFont" });
+    local heading = ui_text(card, tostring(title or "Buried"), 54, 11, -90, 20, 14, "Text");
+    Library:Register(heading, { FontFace = "NotiFont" });
+    local body = ui_text(card, tostring(message), 54, 33, -68, 34, 13, "Subtext");
+    body.TextWrapped = true;
+    body.TextYAlignment = Enum.TextYAlignment.Top;
+    local cross = ui_text(card, "×", 0, 0, 0, 22, 18, "Subtext");
+    cross.Position = UDim2.new(1, -26, 0, 9);
+    cross.Size = UDim2.fromOffset(20, 22);
+    local rail = Library.Create("Frame", {
+        Parent = card, Position = UDim2.new(0, 14, 1, -11), Size = UDim2.new(1, -28, 0, 3),
+        ZIndex = 3003,
+    }, { BackgroundColor3 = "Tone" });
+    Library:ApplyCorner(rail, 2);
+    local fill = Library.Create("Frame", {
+        Parent = rail, Size = UDim2.fromScale(1, 1), ZIndex = 3004,
+    }, { BackgroundColor3 = "Highlight" });
+    Library:ApplyCorner(fill, 2);
+    local click = Library:ApplyClick(card);
+    click.ZIndex = 3006;
+    local timer = TweenService:Create(fill, TweenInfo.new(duration, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(0, 1) });
+    local dismissed = false;
+    local function dismiss()
+        if dismissed then return; end;
+        dismissed = true;
+        local index = table.find(notices, dismiss);
+        if index then table.remove(notices, index); end;
+        timer:Cancel();
         if closed then return; end;
-        local leave = TweenService:Create(NotiBack, TweenInfo.new(.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
-            { Position = UDim2.new(2, 0, 0, 0) });
-        leave.Completed:Once(function() Fake:Destroy(); end);
+        local leave = TweenService:Create(card, TweenInfo.new(.21, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+            Position = UDim2.new(1, 32, 0, 0),
+        });
+        leave.Completed:Once(function() slot:Destroy(); end);
         leave:Play();
+    end;
+    table.insert(notices, dismiss);
+    if #notices > 4 then notices[1](); end;
+    click.Activated:Connect(dismiss);
+    click.MouseEnter:Connect(function() if not dismissed then timer:Pause(); end; end);
+    click.MouseLeave:Connect(function() if not dismissed then timer:Play(); end; end);
+    timer.Completed:Once(function(state)
+        if state == Enum.PlaybackState.Completed then dismiss(); end;
     end);
-
-    Click.MouseButton1Up:Connect(function()
-        if Tween then Tween:Cancel(); end;
-    end);
-
-    Library.NotiUI = NotiUI;
+    TweenService:Create(card, TweenInfo.new(.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+        Position = UDim2.fromScale(0, 0),
+    }):Play();
+    timer:Play();
+    return { Dismiss = dismiss };
 end;
 
 function Library:CreateSubWindow(INFO)
@@ -2580,8 +2540,8 @@ local function intro()
     local ink = rgb(12, 10, 10);
     local amber = rgb(255, 116, 22);
     local ivory = rgb(255, 239, 206);
-    local veil = pane(screen, scale(0, 0), scale(1, 1), ink, .04, 100);
-    local stage = pane(veil, scale(.5, .5), offset(540, 184), ink, 1, 101);
+
+    local stage = pane(screen, scale(.5, .5), offset(540, 184), ink, 1, 101);
     stage.AnchorPoint = center;
     local fit = math.clamp(screen.AbsoluteSize.X / 580, .36, 1.15);
     local zoom = make("UIScale", stage, { Scale = fit * 1.16 });
@@ -2641,7 +2601,7 @@ local function intro()
     sweep.Completed:Wait();
     hot:Destroy();
     task.wait(.36);
-    animate(veil, .36, { BackgroundTransparency = 1 });
+
     for _, item in ipairs(stage:GetDescendants()) do
         if item:IsA("TextLabel") then
             animate(item, .28, { TextTransparency = 1 });
@@ -2650,7 +2610,7 @@ local function intro()
         end;
     end;
     task.wait(.37);
-    veil:Destroy();
+    stage:Destroy();
 end;
 
 local function add_theme(name, colors)
@@ -3004,6 +2964,7 @@ function Library:CreateWindow(WINFO)
             end;
         end;
         for obj in pairs(Library.Cache) do Library:Unregister(obj); end;
+        while #notices > 0 do notices[1](); end;
         Library.NotiUI = nil;
         ScreenUI:Destroy();
         for _, group in pairs(Library.Created) do table.clear(group); end;
