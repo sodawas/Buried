@@ -114,6 +114,7 @@ local function detail(section, label, value, color)
     library:Register(key, { TextColor3 = "Subtext" });
     if not color then library:Register(text, { TextColor3 = "Text" }); end;
     section:AddContent(row, label .. " " .. value);
+    return text;
 end;
 detail(identity, "Username", username);
 detail(identity, "Display name", client.DisplayName or "Unavailable");
@@ -147,13 +148,21 @@ task.spawn(function()
 end);
 detail(general, "Signed in as", username);
 create_button(general, "View account", function() tabs.account.Focus(); end);
+local profiles = create_section(tabs.main, "Profiles", "Left");
+local summary = detail(profiles, "Saved profiles", "Checking…");
+local function update_summary(count, name)
+    local mode = name and name ~= "" and ("Autoload: " .. name) or "Autoload off";
+    summary.Text = tostring(count) .. "  ·  " .. mode;
+end;
+create_button(profiles, "Manage profiles", function() tabs.config.Focus(); end);
 for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
     create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
 end;
 create_button(shortcuts, "Tools", function() window.Tools.Focus(); end);
 local session = create_section(tabs.main, "Session", "Right");
 detail(session, "Edition", christmas and "Test Base  ·  Winter" or "Test Base");
-session:CreateLabel({ Text = "Ctrl + F   ·   Search controls" });
+create_button(session, "Search controls   ·   Ctrl + F", function() window:OpenSearch(); end);
+create_button(session, "Minimize", function() window:Minimize(true); end);
 
 library.Paths.Folder = "Buried";
 library.Paths.Secondary = "TestBase";
@@ -198,8 +207,12 @@ local function list_configs()
     return names;
 end;
 
+local profile_count = 0;
+
 local function refresh(name)
     local names = list_configs();
+    profile_count = #names;
+    update_summary(profile_count, isfile(autoload_path) and readfile(autoload_path) or "");
     profile:SetOptions(names);
     if name and table.find(names, name) then
         profile:SetValue(name);
@@ -216,6 +229,7 @@ local function set_autoload(name)
     elseif isfile(autoload_path) then
         delfile(autoload_path);
     end;
+    update_summary(profile_count, name);
     status:ChangeText(name and ("Autoload: " .. name) or "Autoload off");
 end;
 
