@@ -1,4 +1,6 @@
-local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
+local revision = ...;
+if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = "main"; end;
+local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/UI/";
 local Setup = loadstring(game:HttpGet(repo .. "Manager"))();
 local InputService = Setup:InputRecorder();
 local FileService = Setup:File();
@@ -2673,80 +2675,100 @@ local function ring(parent, color, thickness, alpha)
     return make("UIStroke", parent, { Color = color, Thickness = thickness, Transparency = alpha });
 end;
 
-local function intro()
-    local ink = rgb(12, 10, 10);
-    local amber = rgb(255, 116, 22);
-    local ivory = rgb(255, 239, 206);
-
-    local stage = pane(screen, scale(.5, .5), offset(540, 184), ink, 1, 101);
-    stage.AnchorPoint = center;
-    local fit = math.clamp(screen.AbsoluteSize.X / 580, .36, 1.15);
-    local zoom = make("UIScale", stage, { Scale = fit * 1.16 });
-    animate(zoom, 1.75, { Scale = fit });
-    local random = Random.new(1987);
-    local function centered(parent, x, y, w, h, color, alpha, z, radius)
-        local part = pane(parent, offset(x, y), offset(w, h), color, alpha, z, radius);
-        part.AnchorPoint = center;
-        return part;
-    end;
-    for i = 1, 45 do
-        local x = random:NextInteger(4, 536);
-        local y = random:NextInteger(60, 184);
-        local ember = centered(stage, x, y, 2, 2, amber, random:NextNumber(.24, .85), 102, 2);
-        animate(ember, random:NextNumber(1.1, 2.2), {
-            Position = offset(x + random:NextInteger(-28, 28), y - random:NextInteger(42, 138)),
-            BackgroundTransparency = 1,
-        });
-    end;
-    local word = "BURIED";
-    local widths = { 68, 72, 70, 32, 63, 74 };
-    local x = 68;
-    for i = 1, #word do
-        local w = widths[i];
-        local letter = caption(stage, word:sub(i, i), offset(x, 19), offset(w, 108), ivory, 90, 104);
-        letter.Font = Enum.Font.GothamBlack;
-        letter.TextTransparency = 1;
-        gradient(letter, white, rgb(195, 175, 147), 90);
-        animate(letter, .43, { Position = offset(x, 26), TextTransparency = 0 });
-        for j = 1, 17 do
-            local px = x + random:NextInteger(6, w - 6);
-            local py = random:NextInteger(51, 107);
-            local chip = centered(stage, px, py, random:NextInteger(1, 5), random:NextInteger(1, 3), ink, .08, 105, 1);
-            chip.Rotation = random:NextInteger(-43, 43);
+local artwork = {};
+function Library:Artwork(name)
+    if name ~= "wordmark" and name ~= "banner" then return nil; end;
+    if artwork[name] then return artwork[name]; end;
+    local resolve = getcustomasset or getsynasset;
+    if not resolve or not writefile then return nil; end;
+    local ok, asset = pcall(function()
+        local file = "buried_" .. name .. "_v1.png";
+        if not isfile or not isfile(file) then
+            local data = game:HttpGet(repo .. name .. ".png");
+            if data:sub(1, 8) ~= "\137PNG\r\n\26\n" or data:sub(-8, -5) ~= "IEND" then return nil; end;
+            writefile(file, data);
         end;
-        local hole = centered(stage, x + (i == 4 and 16 or 11), 58 + i * 6, 5, 6, ink, 0, 106, 3);
-        hole.Rotation = i * 19;
-        x += w + 5;
-        task.wait(.052);
-    end;
-    local beam = pane(stage, offset(38, 118), offset(0, 2), amber, 0, 108);
-    local hot = pane(beam, scale(1, .5), offset(1, 1), amber, 1, 109);
-    hot.AnchorPoint = center;
-    for i = 1, 10 do
-        centered(hot, 0, 0, 15 * i, 5 * i, amber, .87 + i * .011, 109, 60);
-    end;
-    centered(hot, 0, 0, 92, 1, ivory, .1, 110);
-    centered(hot, 0, 0, 19, 6, white, 0, 111, 6);
-    local trail = centered(stage, 270, 119, 478, 10, amber, .83, 107, 6);
+        return resolve(file);
+    end);
+    if ok then artwork[name] = asset; end;
+    return artwork[name];
+end;
+
+local function intro()
+    local amber = rgb(255, 139, 43);
+    local ivory = rgb(255, 241, 209);
+    local stage = pane(screen, scale(.5, .5), offset(540, 184), white, 1, 101);
+    stage.AnchorPoint = center;
+    local fit = math.clamp(screen.AbsoluteSize.X / 620, .35, 1.15);
+    local zoom = make("UIScale", stage, { Scale = fit * 1.11 });
+    animate(zoom, 1.85, { Scale = fit });
     local falloff = NumberSequence.new({
         NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(.5, 0), NumberSequenceKeypoint.new(1, 1),
     });
-    make("UIGradient", trail, { Transparency = falloff });
-    make("UIGradient", beam, { Transparency = falloff });
-    local sweep = tween_service:Create(beam, TweenInfo.new(.87, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Size = offset(464, 2) });
+    local function ray(parent, x, y, w, h, color, alpha, z)
+        local strip = pane(parent, offset(x, y), offset(w, h), color, alpha, z);
+        strip.AnchorPoint = center;
+        make("UIGradient", strip, { Transparency = falloff });
+        return strip;
+    end;
+    local title = caption(stage, "BURIED", offset(0, 20), offset(540, 106), ivory, 90, 104);
+    title.Font = Enum.Font.GothamBlack;
+    title.TextTransparency = 1;
+    local art = library:Artwork("wordmark");
+    if art then
+        local image = make("ImageLabel", stage, {
+            BackgroundTransparency = 1, Image = art, ImageTransparency = 1,
+            Size = offset(412, 70), Position = offset(64, 38), ZIndex = 105,
+        });
+        local shown = false;
+        local function reveal()
+            if shown or not image.IsLoaded then return; end;
+            shown = true;
+            title.Visible = false;
+            animate(image, .29, { ImageTransparency = 0 });
+        end;
+        image:GetPropertyChangedSignal("IsLoaded"):Connect(reveal);
+        reveal();
+    end;
+    animate(title, .34, { TextTransparency = 0 });
+    local hot = pane(stage, offset(48, 118), offset(0, 0), white, 1, 106);
+    for i = 1, 7 do
+        ray(hot, 0, 0, 35 + 17 * i, i * 5, amber, .76 + .032 * i, 106);
+    end;
+    ray(hot, 0, 0, 150, 2, ivory, .05, 107);
+    ray(hot, 0, 0, 26, 6, white, 0, 108);
+    local beam = ray(stage, 270, 118, 490, 2, amber, 1, 105);
+    task.wait(.25);
+    animate(beam, .35, { BackgroundTransparency = .08 });
+    local sweep = tween_service:Create(hot, TweenInfo.new(.78, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = offset(372, 118) });
     sweep:Play();
     sweep.Completed:Wait();
-    hot:Destroy();
-    task.wait(.36);
-
-    for _, item in ipairs(stage:GetDescendants()) do
+    local flash = ray(hot, 0, 0, 12, 4, ivory, 0, 109);
+    animate(flash, .12, { Size = offset(350, 8) });
+    local random = Random.new(1987);
+    for i = 1, 20 do
+        local ember = pane(stage, offset(372, 118), offset(random:NextInteger(1, 4), 1), amber, .1, 108);
+        animate(ember, random:NextNumber(.33, .77), {
+            Position = offset(random:NextInteger(235, 507), random:NextInteger(65, 171)), BackgroundTransparency = 1,
+        });
+    end;
+    task.wait(.12);
+    animate(flash, .37, { Size = offset(485, 1), BackgroundTransparency = 1 });
+    animate(hot, .49, { Position = offset(508, 118) });
+    for _, item in ipairs(hot:GetChildren()) do
+        if item ~= flash then animate(item, .47, { BackgroundTransparency = 1 }); end;
+    end;
+    task.wait(.44);
+    for _, item in ipairs(stage:GetChildren()) do
         if item:IsA("TextLabel") then
-            animate(item, .28, { TextTransparency = 1 });
-        elseif item:IsA("Frame") and item.BackgroundTransparency < 1 then
-            animate(item, .25, { BackgroundTransparency = 1 });
+            animate(item, .3, { TextTransparency = 1 });
+        elseif item:IsA("ImageLabel") then
+            animate(item, .3, { ImageTransparency = 1 });
+        elseif item:IsA("Frame") then
+            animate(item, .3, { BackgroundTransparency = 1 });
         end;
     end;
-    task.wait(.37);
+    task.wait(.32);
     stage:Destroy();
 end;
 
@@ -2913,6 +2935,16 @@ function Library:CreateWindow(WINFO)
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         ScrollBarThickness = 0,
     });
+
+    if Window.BuildId then
+        TabsHolder.Size = UDim2.new(1, 0, 1, -38);
+        local footer = caption(LeftBottom, "Build  " .. Window.BuildId, UDim2.new(0, 16, 1, -36), UDim2.new(1, -20, 0, 28), white, 13, 8);
+        footer.TextXAlignment = Enum.TextXAlignment.Left;
+        footer.TextTruncate = Enum.TextTruncate.AtEnd;
+        library:Register(footer, { TextColor3 = "Subtext" });
+        local divider = pane(LeftBottom, UDim2.new(0, 13, 1, -39), UDim2.new(1, -26, 0, 1), white, .4, 7);
+        library:Register(divider, { BackgroundColor3 = "Accent1" });
+    end;
 
     Library.Create("UIPadding", {
         Parent = TabsHolder,
