@@ -1,11 +1,20 @@
 local christmas = true;
 local startup_animation = true;
 
-local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
-local library = loadstring(game:HttpGet(repo .. "Library"))();
+local http_service = game:GetService("HttpService");
+local function get_revision()
+    local ok, sha = pcall(function()
+        local url = "https://api.github.com/repos/sodawas/Buried/git/ref/heads/main";
+        return http_service:JSONDecode(game:HttpGet(url, true)).object.sha;
+    end);
+    if ok and type(sha) == "string" and #sha == 40 and sha:match("^%x+$") then return sha; end;
+end;
+local revision = get_revision();
+local build_id = revision and revision:sub(1, 8) or "Unavailable";
+local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. (revision or "main") .. "/UI/";
+local library = loadstring(game:HttpGet(repo .. "Library"))(revision);
 local setup = library.Setup;
 
-local http_service = game:GetService("HttpService");
 local maid = setup:Maid().new();
 local rgb = Color3.fromRGB;
 local scale = UDim2.fromScale;
@@ -49,8 +58,10 @@ end;
 
 local window = library:CreateWindow({
     Title = "Buried",
-    Subtitle = christmas and "W I N T E R" or "R E L L   S E A S",
-    Size = Vector2.new(750, 500),
+    Language = "en",
+    Subtitle = "T E S T   B A S E",
+    BuildId = build_id,
+    Size = Vector2.new(860, 580),
     Transparency = .16,
     Christmas = christmas,
     Snow = true,
@@ -59,7 +70,7 @@ local window = library:CreateWindow({
 });
 
 local tabs = {};
-for index, title in ipairs({ "Main", "Player", "Visuals", "Misc", "Config" }) do
+for index, title in ipairs({ "Main", "Player", "Visuals", "Misc", "Account", "Config" }) do
     tabs[string.lower(title)] = window:CreateTab({ Title = title });
 end;
 
@@ -84,44 +95,68 @@ local function create_button(section, text, callback)
 end;
 
 local shortcuts = create_section(tabs.main, "Quick access", "Right");
-local banner = pane(general.UI, offset(0, 0), UDim2.new(1, 0, 0, 140), white, 0, 2, 10);
+local identity = create_section(tabs.account, "Roblox profile", "Left");
+local license = create_section(tabs.account, "License preview", "Right");
+local client = game:GetService("Players").LocalPlayer;
+local username = client.Name and ("@" .. client.Name) or "Unavailable";
+local account = {
+    status = "Active",
+    expiry = "Lifetime",
+    activated = "Not linked",
+};
+local function detail(section, label, value, color)
+    local row = pane(section.UI, offset(0, 0), UDim2.new(1, 0, 0, 49), white, 1, 3);
+    local key = caption(row, label, offset(5, 1), UDim2.new(1, -10, 0, 17), white, 13, 4);
+    local text = caption(row, value, offset(5, 19), UDim2.new(1, -10, 0, 26), color or white, 16, 4);
+    key.TextXAlignment = Enum.TextXAlignment.Left;
+    text.TextXAlignment = Enum.TextXAlignment.Left;
+    text.TextTruncate = Enum.TextTruncate.AtEnd;
+    library:Register(key, { TextColor3 = "Subtext" });
+    if not color then library:Register(text, { TextColor3 = "Text" }); end;
+    section:AddContent(row, label .. " " .. value);
+end;
+detail(identity, "Username", username);
+detail(identity, "Display name", client.DisplayName or "Unavailable");
+detail(identity, "User ID", tostring(client.UserId or "Unavailable"));
+detail(identity, "Account age", client.AccountAge and (tostring(client.AccountAge) .. " days") or "Unavailable");
+detail(license, "Key status", account.status, rgb(102, 228, 158));
+detail(license, "Key expiry", account.expiry, gold);
+detail(license, "Activated date", account.activated);
+license:CreateLabel({ Text = "Demo values · No license service" });
+local banner = pane(general.UI, offset(0, 0), UDim2.new(1, 0, 0, 163), rgb(39, 23, 16), 0, 2, 6);
 banner.ClipsDescendants = true;
-gradient(banner, christmas and rgb(126, 28, 54) or rgb(66, 50, 133), rgb(19, 20, 47), 57);
-local stars = Random.new(47);
-for i = 1, 35 do
-    pane(banner, offset(stars:NextInteger(4, 220), stars:NextInteger(4, 110)), offset(2, 2), white, stars:NextNumber(.3, .82), 3, 2);
+gradient(banner, rgb(255, 197, 138), rgb(82, 64, 82), 55);
+local title = caption(banner, "BURIED", scale(0, .28), scale(1, .44), white, 37, 3);
+local function fit_banner()
+    banner.Size = UDim2.new(1, 0, 0, math.clamp(math.round(banner.AbsoluteSize.X * .562), 110, 200));
 end;
-for i = 1, 4 do
-    local diameter = 96 - 13 * i;
-    local moon = pane(banner, offset(178, 51), offset(diameter, diameter), christmas and gold or white, i == 4 and 0 or .91, 4, 60);
-    moon.AnchorPoint = center;
-end;
-for i, peak in ipairs({ 8, 63, 136, 203, 250 }) do
-    local mountain = pane(banner, offset(peak, 160 - (i % 3) * 13), offset(104, 104), white, 0, 5, 6);
-    mountain.AnchorPoint = center;
-    mountain.Rotation = 45;
-    gradient(mountain, christmas and rgb(128, 52, 74) or rgb(89, 84, 153), rgb(15, 15, 36), 45);
-    pane(mountain, offset(0, 0), offset(14, 14), white, .26, 6, 3);
-end;
-local function banner_line(text, y, pixels, color)
-    local line = caption(banner, text, offset(15, y), offset(143, 28), color, pixels, 7);
-    line.TextXAlignment = Enum.TextXAlignment.Left;
-end;
-banner_line(christmas and "WINTER EDITION" or "CRYSTAL EDITION", 12, 10, christmas and gold or white);
-banner_line("Buried", 39, 28, white);
-banner_line("R E L L   S E A S", 65, 10, white);
-for _, title in ipairs({ "Player", "Visuals", "Misc" }) do
-    create_button(shortcuts, title, function()
-        tabs[string.lower(title)].Focus();
-    end);
-end;
-
-create_button(general, "Open Config", function()
-    tabs.config.Focus();
+banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit_banner);
+fit_banner();
+general:AddContent(banner, "Buried Test Base");
+task.spawn(function()
+    local asset = library:Artwork("banner");
+    if not asset or not banner.Parent then return; end;
+    local image = make("ImageLabel", banner, {
+        BackgroundTransparency = 1, Image = asset, ScaleType = Enum.ScaleType.Crop,
+        Size = scale(1, 1), ZIndex = 4,
+    });
+    make("UICorner", image, { CornerRadius = UDim.new(0, 6) });
+    local function loaded() if image.IsLoaded then title.Visible = false; end; end;
+    image:GetPropertyChangedSignal("IsLoaded"):Connect(loaded);
+    loaded();
 end);
+detail(general, "Signed in as", username);
+create_button(general, "View account", function() tabs.account.Focus(); end);
+for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
+    create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
+end;
+create_button(shortcuts, "Tools", function() window.Tools.Focus(); end);
+local session = create_section(tabs.main, "Session", "Right");
+detail(session, "Edition", christmas and "Test Base  ·  Winter" or "Test Base");
+session:CreateLabel({ Text = "Ctrl + F   ·   Search controls" });
 
-library.Paths.Folder = "Lunal";
-library.Paths.Secondary = "RellSeas";
+library.Paths.Folder = "Buried";
+library.Paths.Secondary = "TestBase";
 
 local folder = library.Paths.Folder .. "/" .. library.Paths.Secondary;
 local autoload_path = folder .. "/autoload.txt";

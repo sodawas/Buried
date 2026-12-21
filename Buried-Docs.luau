@@ -4,6 +4,16 @@
 
 -- Quick start
 
+-- Test Base opens at 860 × 580.
+-- The sidebar shows the first eight characters of the GitHub main commit resolved at launch.
+-- Restart to pick up a new build.
+-- If the GitHub API is unavailable, the UI loads from main and displays Unavailable.
+-- The Account tab reads Roblox profile data.
+-- License values are demo data until a license service is connected.
+-- Copy existing profiles and autoload.txt into Buried/TestBase to keep using them.
+-- Artwork needs local PNG file access and a custom asset loader.
+-- A text title is used when images cannot load.
+
 -- Open example.luau for an interactive gallery. Use test_base.luau for a project with named
 -- profiles. Both files load UI/Library, which loads UI/Manager. For a single commented file in VS
 -- Code, open Buried-Docs.luau.
@@ -60,7 +70,7 @@ left:CreateKeybind({
 -- decorations. Use Snow = false to keep the trim without falling snow.
 -- Theme · Default is the starting palette. Crystal and Christmas are independent color choices.
 -- StartupAnimation · Set to true to play the intro before the window appears.
--- Size · Vector2 in pixels. The library defaults to 860 × 580. The test base requests 750 × 500.
+-- Size · Vector2 in pixels. The library defaults to 860 × 580. The test base requests 860 × 580.
 -- The layout fits smaller screens automatically.
 -- Transparency · 0 is opaque and 1 is transparent. Try window:SetTransparency(.25).
 -- DeferShow · Set to true to build controls and load a profile before calling window:Show().
@@ -255,7 +265,7 @@ left:CreateButton({
 -- 5. Click Delete Config twice within five seconds to confirm. Deleting the autoload profile also
 -- disables autoload.
 
--- The test base keeps the existing Lunal/RellSeas folder for compatibility. It contains one JSON
+-- The test base uses the Buried/TestBase folder. It contains one JSON
 -- file per profile and an optional autoload.txt. Reset Menu restores Default and RightShift. Save
 -- the profile to keep these choices.
 
