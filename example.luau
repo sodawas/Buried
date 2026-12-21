@@ -1,0 +1,144 @@
+local christmas = false;
+local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
+local library = loadstring(game:HttpGet(repo .. "Library"))();
+local window = library:CreateWindow({
+    Title = "Lunal",
+    Subtitle = "U I   G A L L E R Y",
+    Christmas = christmas,
+    StartupAnimation = true,
+    DeferShow = true,
+});
+
+local controls = window:CreateTab({ Title = "Controls" });
+local appearance = window:CreateTab({ Title = "Appearance" });
+local basic = controls:CreateSection({ Title = "Basics", Side = "Left" });
+local choices = controls:CreateSection({ Title = "Selection", Side = "Left" });
+local preview = controls:CreateSection({ Title = "Live preview", Side = "Right" });
+local activity = controls:CreateSection({ Title = "Activity", Side = "Right" });
+local palette = appearance:CreateSection({ Title = "Colors", Side = "Left" });
+local menu = appearance:CreateSection({ Title = "Window", Side = "Right" });
+
+local log = activity:CreateLog({ Size = 112, Default = { "Gallery ready" } });
+local entries = {};
+local function report(message)
+    if #entries >= 12 then table.remove(entries, 1):Destroy(); end;
+    table.insert(entries, log:AddEntry(message));
+end;
+
+activity:CreateButton({
+    Text = "Clear log",
+    Callback = function()
+        log:Clear();
+        table.clear(entries);
+    end,
+});
+
+local greeting = preview:CreateLabel({ Text = "Hello, Lunal!", Alignment = "Center" });
+local level = preview:CreateLabel({ Text = "Volume 50%" });
+local state = preview:CreateLabel({ Text = "Notifications on" });
+local enabled = true;
+local function notify()
+    report("Button or keybind fired");
+    if enabled then library:Notify("Your controls are working.", 3, "Lunal"); end;
+end;
+
+basic:CreateToggle({
+    Text = "Notifications",
+    Default = true,
+    Callback = function(value)
+        enabled = value;
+        state:ChangeText(value and "Notifications on" or "Notifications off");
+    end,
+});
+
+basic:CreateSlider({
+    Text = "Volume",
+    Limits = { 0, 100 },
+    Increment = 1,
+    Default = 50,
+    Callback = function(value)
+        level:ChangeText("Volume " .. value .. "%");
+    end,
+});
+
+basic:CreateInput({
+    Text = "Display name",
+    Placeholder = "Name",
+    Default = "Lunal",
+    Callback = function(value)
+        greeting:ChangeText("Hello, " .. (value == "" and "Lunal" or value) .. "!");
+    end,
+});
+
+basic:CreateKeybind({ Text = "Notify", Default = "F6", Callback = notify });
+local button = basic:CreateButton({ Text = "Test notification", Callback = notify });
+local popup = library:CreateSubWindow({
+    Title = "Quick actions",
+    Size = UDim2.fromOffset(192, 106),
+    Draggable = true,
+});
+popup:CreateButton({
+    Text = "Add log entry",
+    Callback = function()
+        report("Subwindow clicked");
+        popup.Visibility(false);
+    end,
+});
+popup:CreateButton({ Text = "Close", Callback = function() popup.Visibility(false); end });
+button:AssignSub(popup);
+preview:CreateLabel({ Text = "Right-click Test notification" });
+
+choices:CreateDropdown({
+    Text = "Season",
+    Choices = { "Spring", "Summer", "Autumn", "Winter" },
+    Default = "Winter",
+    Callback = function(value)
+        report("Season: " .. (value or "None"));
+    end,
+});
+
+choices:CreateDropdown({
+    Text = "Multi-select",
+    Choices = { "Stars", "Moon", "Snow", "Clouds" },
+    Multi = true,
+    Default = { "Stars", "Moon" },
+    Callback = function(values)
+        report(#values > 0 and table.concat(values, ", ") or "None selected");
+    end,
+});
+
+local themes = {};
+for name in pairs(library.Themes) do table.insert(themes, name); end;
+table.sort(themes);
+local theme;
+theme = palette:CreateDropdown({
+    Text = "Theme",
+    Choices = themes,
+    Default = library.Theme,
+    Callback = function(value)
+        if value and library.Themes[value] then library.Theme = value; end;
+    end,
+});
+
+local swatch = palette:CreateLabel({ Text = "Pick a color" });
+palette:CreateColorPicker({
+    Text = "Color picker",
+    Default = Color3.fromRGB(177, 152, 255),
+    Callback = function(color)
+        swatch:ChangeText(string.format("RGB  %d / %d / %d", math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255)));
+    end,
+});
+
+palette:CreateSlider({
+    Text = "Transparency",
+    Default = 16,
+    Limits = { 0, 75 },
+    Increment = 1,
+    Callback = function(value) window:SetTransparency(value / 100); end,
+});
+
+menu:CreateKeybind({ Text = "Toggle UI", Default = "RightShift", Callback = function() window:Visibility(); end });
+menu:CreateButton({ Text = "Minimize", Callback = function() window:Minimize(true); end });
+menu:CreateButton({ Text = "Back to controls", Callback = function() controls.Focus(); end });
+menu:CreateButton({ Text = "Exit gallery", Callback = function() window:Exit(); end });
+window:Show();
