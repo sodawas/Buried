@@ -2815,20 +2815,14 @@ function Library:CreateWindow(WINFO)
     translations = Window.Translations or {};
     language = Window.Language == "de" and "de" or "en";
 
-    local christmas = Window.Christmas == true;
+    local christmas = Window.Christmas ~= false;
     local size = Window.Size or Vector2.new(860, 580);
     local width = math.clamp(math.floor(size.X), 520, 1600);
     local height = math.clamp(math.floor(size.Y), 420, 1100);
     local MaxSize = offset(width, height);
     local MinSize = offset(width, 50);
     local maid = { GiveTask = function(_, connection) return track(connection); end };
-    if Window.Theme then
-        Library.Theme = Window.Theme;
-    elseif christmas then
-        Library.Theme = "Christmas";
-    elseif Library.Theme == "Default" then
-        Library.Theme = "Crystal";
-    end;
+    Library.Theme = Window.Theme or "Default";
     if Window.StartupAnimation then intro(); end;
     local Background = Library.Create("Frame", {
         Parent = ScreenUI,
@@ -2944,25 +2938,25 @@ function Library:CreateWindow(WINFO)
         PaddingRight = UDim.new(0, 10)
     });
 
-    local NavClose = Library.Create("ImageButton", {
-        Parent = NavButtons,
-        AnchorPoint = Vector2.new(0, .5),
-        BackgroundTransparency = 1,
-        LayoutOrder = 2,
-        Size = UDim2.new(0, 21, 0, 21),
-        ZIndex = 12,
-        Image = "rbxassetid://80084831701712",
-    }, { ImageColor3 = "Icons" });
-
-    local NavMini = Library.Create("ImageButton", {
-        Parent = NavButtons,
-        AnchorPoint = Vector2.new(0, .5),
-        BackgroundTransparency = 1,
-        LayoutOrder = 0,
-        Size = UDim2.new(0, 21, 0, 21),
-        ZIndex = 12,
-        Image = "rbxassetid://73066567788933",
-    }, { ImageColor3 = "Icons" });
+    local function icon_button(order)
+        return Library.Create("TextButton", {
+            Parent = NavButtons, LayoutOrder = order, Text = "", AutoButtonColor = false,
+            BackgroundTransparency = 1, Size = offset(24, 32), ZIndex = 12,
+        });
+    end;
+    local function icon_line(parent, rotation)
+        return Library.Create("Frame", {
+            Parent = parent, AnchorPoint = Vector2.new(.5, .5), Position = scale(.5, .5),
+            Size = offset(16, 2), Rotation = rotation, BorderSizePixel = 0, ZIndex = 13,
+        }, { BackgroundColor3 = "Icons" });
+    end;
+    local close_button = icon_button(2);
+    icon_line(close_button, 45);
+    icon_line(close_button, -45);
+    local minimize_button = icon_button(0);
+    icon_line(minimize_button, 0);
+    local restore_line = icon_line(minimize_button, 90);
+    restore_line.Visible = false;
 
     local RightBottom = Library.Create("Frame", {
         Parent = Right,
@@ -2983,7 +2977,7 @@ function Library:CreateWindow(WINFO)
 
     local Minimized, MiniDB = false, false;
     local toggle_search;
-    NavClose.MouseButton1Up:Connect(Build(Window.Visibility, Window));
+    close_button.Activated:Connect(function() Window:Visibility(false); end);
     function Window:Minimize(value)
         dismiss_popup();
         if value ~= nil and value == Minimized then return; end;
@@ -2994,7 +2988,7 @@ function Library:CreateWindow(WINFO)
         local TweenInfo = TweenInfo.new(.5, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut);
 
         if Minimized then
-            NavMini.Image = "rbxassetid://116599003372689";
+            restore_line.Visible = true;
             LeftBottom.Visible = false;
             RightBottom.Visible = false;
             HoriLine.Visible = false;
@@ -3004,7 +2998,7 @@ function Library:CreateWindow(WINFO)
             TweenService:Create(RightTop, TweenInfo, { Size = UDim2.new(1, 0, 0, MinSize.Y.Offset) }):Play();
             TweenService:Create(Background, TweenInfo, { Size = MinSize }):Play();
         else
-            NavMini.Image = "rbxassetid://73066567788933";
+            restore_line.Visible = false;
 
             HoriLine.Visible = true;
             DragUI.Size = UDim2.new(1, 0, .11, 0);
@@ -3021,7 +3015,7 @@ function Library:CreateWindow(WINFO)
         task.wait(.1);
         MiniDB = false;
     end;
-    NavMini.MouseButton1Up:Connect(function() Window:Minimize(); end);
+    minimize_button.Activated:Connect(function() Window:Minimize(); end);
 
     function Window:Exit()
         dismiss_popup();
