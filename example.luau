@@ -1,10 +1,11 @@
-local christmas = false;
+local christmas = true;
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
 local library = loadstring(game:HttpGet(repo .. "Library"))();
 local window = library:CreateWindow({
     Title = "Buried",
     Subtitle = "U I   G A L L E R Y",
     Christmas = christmas,
+    Theme = "Default",
     StartupAnimation = true,
     DeferShow = true,
 });
