@@ -985,7 +985,7 @@ function SubFunctions:CreateDropdown(info)
         local list = Library.Create("ScrollingFrame", {
             Parent = panel, Position = UDim2.fromOffset(6, 41), Size = UDim2.new(1, -12, 1, -46),
             CanvasSize = UDim2.fromOffset(0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 3, BackgroundTransparency = 1, ZIndex = 2002, BorderSizePixel = 0,
+            ScrollBarThickness = 0, BackgroundTransparency = 1, ZIndex = 2002, BorderSizePixel = 0,
         });
         Library.Create("UIListLayout", { Parent = list, SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 2) });
         local empty = ui_text(list, language == "de" and "  Keine Treffer" or "  No results", 0, 0, 0, 28, 12, "Subtext");
@@ -1977,7 +1977,7 @@ local widgets = {
             BackgroundTransparency = 1,
             Size = UDim2.new(1, 0, 0, (isSetting and ((nself.Size / 2) or 30)) or (nself.Size or (60))),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            ScrollBarThickness = 1,
+            ScrollBarThickness = 0,
             CanvasSize = UDim2.new(0, 0, 0, 0),
             ZIndex = ParentUI.ZIndex,
         });
@@ -2563,7 +2563,7 @@ function Library:CreateSubWindow(INFO)
         AnchorPoint = Vector2.new(0, 1),
         AutomaticCanvasSize = Enum.AutomaticSize.Y,
         CanvasSize = UDim2.new(0, 0, 0, 0),
-        ScrollBarThickness = 1,
+        ScrollBarThickness = 0,
         ZIndex = 999,
         BackgroundTransparency = 1,
     });
@@ -2744,12 +2744,7 @@ add_theme("Christmas", { "230E19", "481C2B", "622638", "A55460", "FFCF85", "FF60
 
 style_element = function(class, props, bindings, obj)
     if (class == "TextLabel" or class == "TextButton") and props.Text and props.Text ~= "" and (german[props.Text] or translations[props.Text]) then localize(obj); end;
-    if class == "UICorner" and obj.CornerRadius.Scale == 0 then
-        local r = obj.CornerRadius.Offset;
-        if r >= 4 and r <= 6 then
-            obj.CornerRadius = UDim.new(0, r + 4);
-        end;
-    elseif class == "UIStroke" then
+    if class == "UIStroke" then
         obj.Transparency = .36;
     elseif class == "Frame" and bindings and bindings.BackgroundColor3 == "Background2" then
         if props.Size == UDim2.new(1, 0, 0, 35) and props.Parent:IsA("ScrollingFrame") then
@@ -2795,10 +2790,9 @@ style_element = function(class, props, bindings, obj)
                 animate(field, .18, { Thickness = 1, Transparency = .36 });
             end);
         end;
-    elseif class == "ScrollingFrame" and obj.ScrollBarThickness > 0 then
-        obj.ScrollBarThickness = 3;
-        obj.ScrollBarImageTransparency = .32;
-        library:Register(obj, { ScrollBarImageColor3 = "Highlight" });
+    elseif class == "ScrollingFrame" then
+        obj.ScrollBarThickness = 0;
+        obj.ScrollBarImageTransparency = 1;
     elseif class == "Frame" and props.Parent and props.Parent:IsA("Frame") and props.Parent.AutomaticSize == Enum.AutomaticSize.Y and props.Parent:FindFirstChildOfClass("UIPadding") then
         if obj.Size == UDim2.new(1, 0, 0, 25) and bindings and bindings.BackgroundColor3 == "Background2" then
             obj.Size = UDim2.new(1, 0, 0, 32);
@@ -2822,7 +2816,7 @@ function Library:CreateWindow(WINFO)
     language = Window.Language == "de" and "de" or "en";
 
     local christmas = Window.Christmas == true;
-    local size = Window.Size or Vector2.new(750, 500);
+    local size = Window.Size or Vector2.new(860, 580);
     local width = math.clamp(math.floor(size.X), 520, 1600);
     local height = math.clamp(math.floor(size.Y), 420, 1100);
     local MaxSize = offset(width, height);
@@ -2853,7 +2847,7 @@ function Library:CreateWindow(WINFO)
 
     Library:MakeDraggable(DragUI, Background);
     Library:ApplyShadow(Background);
-    Library:ApplyCorner(Background, 17);
+    Library:ApplyCorner(Background, 9);
     gradient(Background, white, rgb(180, 193, 225), 62);
     ring(Background, white, 1.3, .64);
 
@@ -3110,14 +3104,16 @@ function Library:CreateWindow(WINFO)
     code.TextSize = 12;
     code.TextXAlignment = Enum.TextXAlignment.Center;
     local search_button = tool_button(-1);
-    local lens = pane(search_button, offset(6, 6), offset(16, 16), white, 1, 13, 9);
-    local rim = ring(lens, white, 2, 0);
-    local handle = pane(search_button, offset(18, 22), offset(9, 2), white, 0, 13, 1);
+    local lens = pane(search_button, offset(8, 9), offset(12, 12), white, 1, 13, 6);
+    local rim = ring(lens, white, 1.6, .18);
+    local handle = pane(search_button, offset(17, 21), offset(7, 2), white, .18, 13, 1);
     handle.Rotation = 45;
     local searching = false;
     local hovering = false;
     local function tint_search()
-        local key = (searching or hovering) and "Highlight" or "Icons";
+        local key = "Icons";
+        rim.Transparency = (searching or hovering) and 0 or .18;
+        handle.BackgroundTransparency = rim.Transparency;
         library:Register(rim, { Color = key }, .15);
         library:Register(handle, { BackgroundColor3 = key }, .15);
     end;
@@ -3468,7 +3464,7 @@ function Library:CreateWindow(WINFO)
             Size = UDim2.new(.5, 0, 1, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 0,
             ClipsDescendants = false,
         });
 
@@ -3488,7 +3484,7 @@ function Library:CreateWindow(WINFO)
             Size = UDim2.new(.5, 0, 1, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
             CanvasSize = UDim2.new(0, 0, 0, 0),
-            ScrollBarThickness = 3,
+            ScrollBarThickness = 0,
             ClipsDescendants = false,
         });
 
