@@ -1,14 +1,14 @@
-# Buried · Handbuch
+# Buried user guide
 
-[Start](#schnellstart) · [Fenster](#fenster) · [Elemente](#elemente) · [Tools](#tools) · [Profile](#profile) · [Fehlersuche](#fehlersuche)
+[Start](#quick-start) · [Window](#window) · [Controls](#controls) · [Tools](#tools) · [Profiles](#profiles) · [Troubleshooting](#troubleshooting)
 
-## Schnellstart
+## Quick start
 
-Öffne [example.luau](example.luau), um alle Elemente mit Live-Vorschau auszuprobieren. [rell_seas_base.luau](rell_seas_base.luau) enthält die Tabs und die fertige Profilverwaltung. Beide laden [UI/Library](UI/Library). Diese lädt [UI/Manager](UI/Manager) für Eingaben, Dienste, Dateien und Aufräumen.
+Open [example.luau](example.luau) for an interactive gallery. Use [test_base.luau](test_base.luau) for a project with named profiles. Both files load [UI/Library](UI/Library), which loads [UI/Manager](UI/Manager). For a single commented file in VS Code, open [Buried-Docs.luau](Buried-Docs.luau).
 
-Die Beispiele setzen eine Luau-Umgebung mit Roblox-UI, Zugriff auf CoreGui, game:HttpGet und loadstring voraus. Die Profile brauchen zusätzlich lokale Dateifunktionen. Ein normales Studio-LocalScript bietet diese Kombination nicht. Prüfe extern geladenen Code vor der Nutzung. Der Branch main kann sich ändern.
+The demos require a Luau environment with Roblox UI services, CoreGui access, game:HttpGet and loadstring. Profiles also require local file operations. A standard Studio LocalScript does not provide all these capabilities. Review remote code before running it. Files on main can change.
 
-Dieses vollständige Beispiel verbindet einen Regler mit einer Anzeige. Mit der rechten Umschalttaste holst du das Fenster nach dem Ausblenden zurück.
+This starter connects a slider to a progress bar. Press Right Shift to show or hide the window.
 
 ~~~lua
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
@@ -19,8 +19,7 @@ local window = library:CreateWindow({
     Christmas = true,
     Theme = "Default",
     StartupAnimation = true,
-    Language = "de",
-    Translations = { Volume = "Lautstärke" },
+    Language = "en",
     Size = Vector2.new(860, 580),
     Transparency = .16,
     DeferShow = true,
@@ -47,61 +46,61 @@ left:CreateKeybind({
 window:Show();
 ~~~
 
-## Fenster
+## Window
 
-| Option | Wirkung |
+| Option | Behavior |
 | --- | --- |
-| Title, Subtitle | Titel und zweite Zeile. Mit `window:SetSubtitle("Winter")` aktualisieren. |
-| Christmas | Standardmäßig aktiv. `false` entfernt Dekoration und Schneefall beim Erstellen. |
-| Theme | Standard ist `"Default"`. `"Crystal"` und `"Christmas"` sind weitere Farbpaletten. Die Dekoration bleibt unabhängig davon. |
-| StartupAnimation | `true` spielt das Intro vor dem Fenster ab. Example und Base aktivieren es. |
-| Size | Vector2 in Pixeln. Standard 860 × 580. Die Base setzt explizit 750 × 500. Das Fenster passt sich kleinen Bildschirmen an. |
-| Transparency | 0 ist deckend, 1 durchsichtig. Zur Laufzeit etwa `window:SetTransparency(.25)`. |
-| Language, Translations | `"en"` oder `"de"`. Eigene Übersetzungen ordnen dem englischen Original die deutsche Anzeige zu. Unbekannte Texte bleiben erhalten. |
-| DeferShow | Bei `true` zuerst Elemente anlegen und Profile laden, danach `window:Show()` aufrufen. |
+| Title, Subtitle | Set the heading and second line. Call `window:SetSubtitle("Winter")` to update the subtitle. |
+| Language | English is the default. Use `Language = "en"` at startup or `window:SetLanguage("en")` while running. The language icon switches between English and German. |
+| Translations | Optional table mapping English source strings to their German equivalents. Unrecognized text stays unchanged. |
+| Christmas | Enabled by default. Set it to false when creating the window to remove winter decorations. Use Snow = false to keep the trim without falling snow. |
+| Theme | Default is the starting palette. Crystal and Christmas are independent color choices. |
+| StartupAnimation | Set to true to play the intro before the window appears. |
+| Size | Vector2 in pixels. The library defaults to 860 × 580. The test base requests 750 × 500. The layout fits smaller screens automatically. |
+| Transparency | 0 is opaque and 1 is transparent. Try `window:SetTransparency(.25)`. |
+| DeferShow | Set to true to build controls and load a profile before calling `window:Show()`. |
 
-### Bedienung
+### Navigation
 
-- Lupe oder **Strg + F** öffnet die Suche. Das kleine × im Feld leert die Eingabe. **Esc** schließt die Suche. Im Code übernimmt das `window:CloseSearch()`.
-- Das Sprachsymbol wechselt die Sprache. Im Code geht das mit `window:SetLanguage("de")`.
-- **−** minimiert, **+** stellt wieder her. Entsprechend funktionieren `window:Minimize(true)` und `window:Minimize(false)`.
-- Das **× oben rechts** blendet das Fenster aus. `window:Visibility(true)` zeigt es wieder an. Ohne Argument wechselt die Sichtbarkeit. `window:Exit()` beendet die Instanz.
-- Scrolle mit Mausrad oder Touch über der jeweiligen Spalte. Die Leisten bleiben unsichtbar.
-- Mit `main.Focus()` wechselst du zum Tab. `left:Search("volume")` filtert eine Section, `left:Search("")` setzt sie zurück.
+- Press **Ctrl + F** or click the magnifier to search. Clear the query with the small × or close search with Esc. Use `window:CloseSearch()` in code.
+- **−** minimizes the window and **+** restores it. Call `window:Minimize(true)` or `window:Minimize(false)`.
+- The top-right **×** hides the window. Call `window:Visibility(true)` to restore it or omit the argument to toggle visibility. Use `window:Exit()` for final cleanup.
+- Scroll each column with the mouse wheel or touch. Scrollbars are hidden.
+- Call `main.Focus()` to select the tab. Use `left:Search("volume")` to filter a section and `left:Search("")` to clear the filter.
 
-## Elemente
+## Controls
 
-Die folgenden Beispiele verwenden die Variablen aus dem Schnellstart. Ergänze sie vor `window:Show()`. `Text` ist die Beschriftung, `Default` der Startwert und `Callback` die Reaktion. Verwende pro gespeichertem Wert ein eindeutiges `Flag`. Lege den Anfangszustand explizit fest, da beim Erstellen nicht jedes Element einen Callback auslöst.
+These examples share the starter's variables. In the Markdown examples, insert additional code before the final Show call. Text sets a label, Default initializes a value and Callback responds to a change. Give every saved control a unique Flag. Initialize dependent state explicitly because some controls skip their callback during construction.
 
-| Methode | Verwendung | Rückgabe oder Änderung |
+| Method | Configuration | Common operation |
 | --- | --- | --- |
-| CreateLabel | Überschrift oder Status, optional Alignment = "Center" | `label:ChangeText("Bereit")` |
-| CreateButton | Aktion bei Klick | Callback ohne benötigten Wert |
-| CreateToggle | Ein und Aus, optional Subtext | boolean, `toggle:SetValue(true)` |
-| CreateSlider | Limits und Increment bestimmen Bereich und Schritt | Zahl, `volume:SetValue(75)` |
-| CreateInput | Textfeld mit Placeholder | Zeichenfolge, `input:SetValue("Samir")` |
-| CreateKeybind | Tastenname als Default | Callback beim Tastendruck, `key:SetKey("F6")` |
-| CreateDropdown | Choices als Liste, optional Multi | Einzelwert oder Liste, siehe unten |
-| CreateSegments | Kurze Liste direkt sichtbarer Optionen | `preset:SetValue("High")` |
-| CreateStepper | Plus und Minus mit Limits und Increment | `amount:SetValue(7)` |
-| CreateProgress | Prozentanzeige von 0 bis 100 | `meter:SetValue(80)` |
-| CreateColorPicker | Default als Color3 | Callback erhält Color3, `picker:SetValue(Color3.fromRGB(90, 160, 255))` |
-| CreateLog | Verlauf mit Höhe Size und Startliste Default | AddEntry, RemoveEntry und Clear |
+| CreateLabel | Text and optional Alignment | `status:ChangeText("Ready")` |
+| CreateButton | Text and Callback | Run an action on click. |
+| CreateToggle | Boolean Default and optional Subtext | `toggle:SetValue(true)` |
+| CreateSlider | Limits and Increment | `volume:SetValue(75)` |
+| CreateInput | Placeholder and Default string | `input:SetValue("Samir")` |
+| CreateKeybind | Key name such as RightShift | `key:SetKey("F6")` |
+| CreateDropdown | Choices and optional Multi | Select a string or a list of strings. |
+| CreateSegments | Short list of visible choices | `preset:SetValue("High")` |
+| CreateStepper | Limits and Increment | `amount:SetValue(7)` |
+| CreateProgress | Percentage from 0 to 100 | `meter:SetValue(80)` |
+| CreateColorPicker | Color3 default | `picker:SetValue(Color3.fromRGB(90, 160, 255))` |
+| CreateLog | Height in Size and initial entries in Default | AddEntry, RemoveEntry and Clear |
 
-### Status, Eingaben und Benachrichtigungen
+### Input and notifications
 
 ~~~lua
-local status = right:CreateLabel({ Text = "Bereit" });
+local status = right:CreateLabel({ Text = "Ready" });
 local log = right:CreateLog({ Size = 100, Default = { "Start" } });
 local toggle = left:CreateToggle({
-    Text = "Hinweise",
-    Subtext = "Zeigt eine Nachricht beim Testen.",
+    Text = "Notifications",
+    Subtext = "Show a message when testing.",
     Default = true,
     Flag = "show_notices",
 });
 local input = left:CreateInput({
     Text = "Name",
-    Placeholder = "Dein Name",
+    Placeholder = "Your name",
     Default = "Buried",
     Callback = function(value) status:ChangeText(value); end,
 });
@@ -109,21 +108,21 @@ local test = left:CreateButton({
     Text = "Test",
     Callback = function()
         log:AddEntry("Test");
-        if toggle.Value then library:Notify("Bereit", 3, "Buried"); end;
+        if toggle.Value then library:Notify("Ready", 3, "Buried"); end;
     end,
 });
 ~~~
 
-`library:Notify(message, duration, title)` verwendet Sekunden. Mit `notice:Dismiss()` kannst du eine gespeicherte Benachrichtigung vorzeitig schließen. Der Log gibt bei `AddEntry` den Eintrag zurück. Entferne Einträge per Index mit `log:RemoveEntry(1)` oder leere den Verlauf mit `log:Clear()`.
+The arguments to `library:Notify(message, duration, title)` are the body, duration in seconds and heading. Save the returned object and call `notice:Dismiss()` to close it early. Use `log:RemoveEntry(1)` to remove an entry by index and `log:Clear()` to clear the log.
 
-### Dropdown und Mehrfachauswahl
+### Dropdowns
 
 ~~~lua
 local season = left:CreateDropdown({
     Text = "Season",
     Choices = { "Summer", "Winter" },
     Default = "Winter",
-    Callback = function(value) status:ChangeText(value or "Keine Auswahl"); end,
+    Callback = function(value) status:ChangeText(value or "None selected"); end,
 });
 season:AddOption("Spring");
 season:RemoveOption("Summer");
@@ -138,9 +137,9 @@ local effects = left:CreateDropdown({
 });
 ~~~
 
-Bei Multi sind Default und Wert Listen. Die Auswahl im Beispiel ändert nur den Statustext. Verbinde eigene Effekte im Callback. Bei Dropdown, Stepper, Segments und Progress unterdrückt der zweite Parameter `true` bei SetValue den Callback.
+Multi-select controls use lists for both Default and Value. Here the selection updates the status text. Connect your own effects in the callback. Dropdowns, steppers, segments and progress bars accept a second argument of true in SetValue to suppress the callback.
 
-### Presets und Farben
+### Presets and colors
 
 ~~~lua
 local amount = right:CreateStepper({
@@ -160,24 +159,24 @@ local preset = right:CreateSegments({
     end,
 });
 local picker = right:CreateColorPicker({
-    Text = "Farbe",
+    Text = "Color",
     Default = Color3.fromRGB(90, 160, 255),
     Callback = function(color) status:ChangeText(color:ToHex()); end,
 });
 ~~~
 
-### Kontextmenüs
+### Context menus
 
-Rechtsklick auf den Test-Button öffnet ein Unterfenster. Verwende bei dessen Visibility-Funktion den Punkt.
+Right-click the Test button to open its attached menu. Call the submenu's Visibility function with a dot.
 
 ~~~lua
 local popup = library:CreateSubWindow({
-    Title = "Aktionen",
+    Title = "Actions",
     Size = UDim2.fromOffset(192, 106),
     Draggable = true,
 });
 popup:CreateButton({
-    Text = "Log leeren",
+    Text = "Clear log",
     Callback = function()
         log:Clear();
         popup.Visibility(false);
@@ -188,77 +187,77 @@ test:AssignSub(popup);
 
 ## Tools
 
-Die [Galerie](example.luau) und die [Base](rell_seas_base.luau) enthalten bereits den Tab **Tools**. Bei deutscher Sprache heißt er **Werkzeuge**. Für ein eigenes Fenster legst du erst die normalen Elemente an und rufst anschließend vor dem Laden eines Profils und vor `window:Show()` diese Zeile auf.
+Both demos include Tools. For your own window, create the tab after your other controls and before loading a profile or showing the window.
 
 ~~~lua
 window:CreateTools();
 ~~~
 
-Wenn du bereits ein Theme-Dropdown mit allen Einträgen aus `library.Themes` hast, übergib es als Argument wie in `window:CreateTools(theme)`. So zeigt das Dropdown beim Bearbeiten der Farben automatisch Custom an. Ein erneuter Aufruf gibt denselben Tab zurück.
+If you already have a theme dropdown populated from library.Themes, pass it to `window:CreateTools(theme)` to keep its selection in sync with the editor. Repeated calls return the existing tab.
 
-### Favoriten
+### Favorites
 
-Klicke mit der rechten Maustaste auf eine Zeile, um sie anzuheften oder zu entfernen. **Schnellzugriff** springt zum Tab und markiert die Zeile kurz. **Favoriten bearbeiten** bietet eine durchsuchbare Mehrfachauswahl. Nutze sie auf Touchscreens und bei Elementen, deren Rechtsklick bereits ein Kontextmenü öffnet. Die Liste enthält Elemente außerhalb des Werkzeuge-Tabs. Gespeicherte Einträge verwenden den ursprünglichen Tabnamen und die Beschriftung. Nach einer Umbenennung musst du den Eintrag eventuell erneut anheften.
+Right-click a control to pin or unpin it. Select a favorite in Quick access to open its tab and briefly mark the row. Edit favorites offers a searchable selection list for touch devices and controls with their own context menus. Tools excludes its own controls. Favorites use the original tab and control names, so renamed entries may need to be pinned again.
 
-### Tastenbelegung
+### Keybinds
 
-Die Liste zeigt die registrierten Keybinds. Klicke auf eine Zeile und drücke die neue Taste. Esc oder Backspace behält die bisherige Belegung. Ein ! kennzeichnet mehrfach verwendete Tasten. Weise einer der Aktionen eine andere Taste zu, wenn nur eine davon reagieren soll. Für die Speicherung braucht jeder Keybind sein eigenes Flag.
+Click a shortcut and press a new key. Escape or Backspace keeps the previous binding. An exclamation mark indicates that multiple actions share a key. Give each saved keybind its own Flag.
 
-### Design-Editor
+### Theme editor
 
-Wähle die Farbe für Akzent, Hintergrund, Karten, Text oder Icons. Änderungen aktivieren die Palette Custom und erscheinen direkt am Fenster. Die übrigen Farben stammen aus Default. Ein Wechsel zu einem anderen Theme lässt die eigene Palette für später erhalten. **Farben zurücksetzen** stellt die fünf Ausgangsfarben wieder her. Die Winterdekoration bleibt unabhängig davon.
+Change the accent, background, panels, text or icons to activate Custom and preview the result. The remaining colors come from Default. Switching palettes keeps your edits available. Reset colors restores the five editable colors. Winter decorations are independent of the palette.
 
-### Hinweise und Leistungsmodus
+### Tooltips and performance
 
-Nach etwa einer halben Sekunde über einem Element erscheint dessen Tooltip. Ohne eigenen Text nutzt Buried den Untertitel oder die Beschriftung. Ergänze zum Beispiel einen Button mit einem eigenen Hinweis.
+Hover for about half a second to see a tooltip. The fallback is the subtitle or label. Supply custom help through Tooltip.
 
 ~~~lua
 left:CreateButton({
-    Text = "Testmeldung",
-    Tooltip = "Zeigt drei Sekunden lang eine Nachricht.",
-    Callback = function() library:Notify("Bereit", 3, "Buried"); end,
+    Text = "Test notification",
+    Tooltip = "Show a notification for three seconds.",
+    Callback = function() library:Notify("Ready", 3, "Buried"); end,
 });
 ~~~
 
-Der Leistungsmodus pausiert die Schneeflocken und reduziert Übergänge bei Suche, Hinweisen und Farbwechseln. Die statische Weihnachtsdekoration bleibt sichtbar. Wenn du bereits das Intro überspringen willst, setze `PerformanceMode = true` direkt in CreateWindow. Das Profil lädt erst nach der Fenstererstellung. `Tooltips = false` schaltet Hinweise von Anfang an aus.
+Performance mode pauses snow and reduces motion in search, tooltips and color transitions. Static decorations stay visible. Set PerformanceMode = true in CreateWindow to skip the intro too. Autoload runs after window creation. Set Tooltips = false to disable hints at startup.
 
-Speichere in der Base das ausgewählte Profil nach den Änderungen. Die Galerie zeigt die Funktionen ohne eigene Profilverwaltung. Die Tools belegen die Flags `buried_favorites`, `buried_tips`, `buried_performance` und `buried_color_*`. Verwende für eigene Elemente andere Namen.
+Save the selected profile in the test base after making changes. The gallery has no profile manager. Reserve buried_favorites, buried_tips, buried_performance and flags beginning with buried_color_ for Tools.
 
-## Profile
+## Profiles
 
-In der Base öffnest du den Tab **Config**.
+Open the Config tab in the test base.
 
-1. Namen eingeben und **Create Config** drücken. Der Name darf höchstens 64 Bytes lang sein. Vermeide reservierte Dateinamen, Pfadzeichen und Punkte am Ende.
-2. Profil auswählen. **Save Config** schreibt den aktuellen Stand. **Load Config** stellt ihn wieder her.
-3. Zum Umbenennen Profil auswählen, Zielnamen eingeben und **Rename Config** drücken. **Refresh List** liest den Ordner neu ein.
-4. **Set Autoload** lädt das gewählte Profil beim nächsten Start. **Disable Autoload** entfernt diese Zuordnung. Ein gespeichertes Theme kann Default beim Start ersetzen.
-5. **Delete Config** innerhalb von fünf Sekunden zweimal drücken. Beim Löschen des Autoload-Profils wird Autoload deaktiviert.
+1. Enter a name and click **Create Config**. Names must be 1–64 bytes long. Avoid reserved names, path separators and trailing dots.
+2. Select a profile. **Save Config** updates the file. **Load Config** restores saved values.
+3. Enter a new name and click **Rename Config**. Use **Refresh List** to rescan the folder.
+4. **Set Autoload** restores the selected profile on startup. A saved theme overrides Default. **Disable Autoload** removes the startup selection.
+5. Click **Delete Config** twice within five seconds to confirm. Deleting the autoload profile also disables autoload.
 
-Die Base behält für bestehende Profile den Ordner `Lunal/RellSeas` bei. Dort liegen eine JSON-Datei je Profil und bei aktivem Autoload `autoload.txt`. **Reset Menu** setzt Theme und Menütaste auf Default und RightShift. Speichere das Profil anschließend, wenn diese Werte beim nächsten Laden gelten sollen.
+The test base keeps the existing Lunal/RellSeas folder for compatibility. It contains one JSON file per profile and an optional autoload.txt. Reset Menu restores Default and RightShift. Save the profile to keep these choices.
 
-### Eigene Profile
+### Custom profiles
 
 ~~~lua
 library.Paths.Folder = "Buried";
 library.Paths.Secondary = "Gallery";
 library.Paths.Data = "Winter";
-left:CreateButton({ Text = "Speichern", Callback = function() library:Save(); end });
-left:CreateButton({ Text = "Laden", Callback = function() library:Load(); end });
+left:CreateButton({ Text = "Save", Callback = function() library:Save(); end });
+left:CreateButton({ Text = "Load", Callback = function() library:Load(); end });
 ~~~
 
-Das Beispiel schreibt `Buried/Gallery/Winter.json`. Lege alle Elemente vor Load an. Nur registrierte Flags werden zugeordnet. Beim Laden können Callbacks ausgelöst werden. Für eigene JSON-Daten stehen `library:SaveExternal("notes", data)` und `library:LoadExternal("notes")` im Unterordner External zur Verfügung.
+This example writes Buried/Gallery/Winter.json. Create all controls before calling Load. Only registered flags are restored. Loading can run callbacks. For separate JSON data, use `library:SaveExternal("notes", data)` and `library:LoadExternal("notes")` in the External subfolder.
 
-## Themes und Manager
+## Themes and manager
 
-Wechsle die Palette mit `library.Theme = "Crystal";`. Alle verfügbaren Namen findest du über `pairs(library.Themes)`. Binde eigene UI-Objekte mit `library:Register(frame, { BackgroundColor3 = "Background" })` ein. Mit `library:Unregister(frame)` löst du die Bindung. Nach manuellen Änderungen an der Palette aktualisiert `library:RefreshTheme(true)` die Farben sofort.
+Use `library.Theme = "Crystal";` to change the palette. Iterate over `pairs(library.Themes)` to list names. Register your own objects with `library:Register(frame, { BackgroundColor3 = "Background" })`. Remove the binding with `library:Unregister(frame)`. Call `library:RefreshTheme(true)` after editing palette values directly.
 
-`library.Setup` stellt den Manager bereit. Basics liefert die Dienste, InputRecorder verarbeitet Tasten und File kapselt Dateizugriffe. Sammle eigene Verbindungen, Instanzen oder Aufräumfunktionen in einem Maid.
+The manager is available through library.Setup. Basics returns services, InputRecorder handles key events and File wraps file operations. Use a Maid to clean up your own connections, instances and functions.
 
 ~~~lua
 local maid = library.Setup:Maid().new();
-maid:GiveTask(function() print("UI beendet"); end);
+maid:GiveTask(function() print("UI closed"); end);
 left:CreateButton({
-    Text = "Beenden",
+    Text = "Exit",
     Callback = function()
         maid:DoCleaning();
         window:Exit();
@@ -266,13 +265,13 @@ left:CreateButton({
 });
 ~~~
 
-## Fehlersuche
+## Troubleshooting
 
-| Symptom | Prüfung |
+| Symptom | Check |
 | --- | --- |
-| Altes Design sichtbar | Alte Instanz beenden und aktuelle Example neu starten. Eine Standalone-Datei enthält ihre eigene Library und aktualisiert sich nicht über GitHub. |
-| Keine Schneeflocken | Prüfe Christmas beim Erstellen. Ein späterer Theme-Wechsel ändert nur die Farben. |
-| Falsches Theme beim Start | Autoload prüfen und bei Bedarf Default im Profil speichern. |
-| Fenster fehlt | Bei DeferShow den Aufruf Show prüfen. Nach dem Ausblenden die festgelegte Menütaste nutzen. |
-| Wert fehlt nach dem Laden | Flag, Profilname, Pfad und Dateizugriff prüfen. Verwende pro Element einen eigenen Flag-Namen. |
-| Text bleibt englisch | Den genauen Originaltext inklusive Großschreibung in Translations aufnehmen. |
+| Old design | Close the old instance and reopen the latest example. Standalone copies embed their own library. |
+| Missing snow | Check Christmas, Snow and PerformanceMode. Changing themes only changes colors. |
+| Unexpected palette | Check autoload and save Default in the selected profile if needed. |
+| Hidden window | Check DeferShow and the final Show call. Press the assigned menu key after hiding the window. |
+| Missing value | Verify the flag, profile name, folder and local file access. |
+| Wrong language | Select EN in the header or set Language to en when creating the window. |

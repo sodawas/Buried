@@ -1,0 +1,309 @@
+-- Buried | Luau reference
+-- Search for a method with Ctrl+F. The examples share one window.
+-- Run the whole file only if you want to open the demo.
+
+-- Quick start
+
+-- Open example.luau for an interactive gallery. Use test_base.luau for a project with named
+-- profiles. Both files load UI/Library, which loads UI/Manager. For a single commented file in VS
+-- Code, open Buried-Docs.luau.
+
+-- The demos require a Luau environment with Roblox UI services, CoreGui access, game:HttpGet and
+-- loadstring. Profiles also require local file operations. A standard Studio LocalScript does not
+-- provide all these capabilities. Review remote code before running it. Files on main can change.
+
+-- This starter connects a slider to a progress bar. Press Right Shift to show or hide the window.
+
+local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
+local library = loadstring(game:HttpGet(repo .. "Library"))();
+local window = library:CreateWindow({
+    Title = "Buried",
+    Subtitle = "Winter",
+    Christmas = true,
+    Theme = "Default",
+    StartupAnimation = true,
+    Language = "en",
+    Size = Vector2.new(860, 580),
+    Transparency = .16,
+    DeferShow = true,
+});
+local main = window:CreateTab({ Title = "Main" });
+local left = main:CreateSection({ Title = "Audio", Side = "Left" });
+local right = main:CreateSection({ Title = "Preview", Side = "Right" });
+local meter = right:CreateProgress({ Text = "Volume", Default = 50 });
+local volume = left:CreateSlider({
+    Text = "Volume",
+    Limits = { 0, 100 },
+    Increment = 1,
+    Default = 50,
+    Flag = "audio_volume",
+    Callback = function(value)
+        meter:SetValue(value);
+    end,
+});
+left:CreateKeybind({
+    Text = "Toggle UI",
+    Default = "RightShift",
+    Callback = function() window:Visibility(); end,
+});
+
+-- Window
+
+-- Option · Behavior
+-- Title, Subtitle · Set the heading and second line. Call window:SetSubtitle("Winter") to update
+-- the subtitle.
+-- Language · English is the default. Use Language = "en" at startup or window:SetLanguage("en")
+-- while running. The language icon switches between English and German.
+-- Translations · Optional table mapping English source strings to their German equivalents.
+-- Unrecognized text stays unchanged.
+-- Christmas · Enabled by default. Set it to false when creating the window to remove winter
+-- decorations. Use Snow = false to keep the trim without falling snow.
+-- Theme · Default is the starting palette. Crystal and Christmas are independent color choices.
+-- StartupAnimation · Set to true to play the intro before the window appears.
+-- Size · Vector2 in pixels. The library defaults to 860 × 580. The test base requests 750 × 500.
+-- The layout fits smaller screens automatically.
+-- Transparency · 0 is opaque and 1 is transparent. Try window:SetTransparency(.25).
+-- DeferShow · Set to true to build controls and load a profile before calling window:Show().
+
+-- Navigation
+
+-- - Press Ctrl + F or click the magnifier to search. Clear the query with the small × or close
+-- search with Esc. Use window:CloseSearch() in code.
+-- - − minimizes the window and + restores it. Call window:Minimize(true) or
+-- window:Minimize(false).
+-- - The top-right × hides the window. Call window:Visibility(true) to restore it or omit the
+-- argument to toggle visibility. Use window:Exit() for final cleanup.
+-- - Scroll each column with the mouse wheel or touch. Scrollbars are hidden.
+-- - Call main.Focus() to select the tab. Use left:Search("volume") to filter a section and
+-- left:Search("") to clear the filter.
+
+-- Controls
+
+-- These examples share the starter's variables. In the Markdown examples, insert additional code
+-- before the final Show call. Text sets a label, Default initializes a value and Callback
+-- responds to a change. Give every saved control a unique Flag. Initialize dependent state
+-- explicitly because some controls skip their callback during construction.
+
+-- Method · Configuration · Common operation
+-- CreateLabel · Text and optional Alignment · status:ChangeText("Ready")
+-- CreateButton · Text and Callback · Run an action on click.
+-- CreateToggle · Boolean Default and optional Subtext · toggle:SetValue(true)
+-- CreateSlider · Limits and Increment · volume:SetValue(75)
+-- CreateInput · Placeholder and Default string · input:SetValue("Samir")
+-- CreateKeybind · Key name such as RightShift · key:SetKey("F6")
+-- CreateDropdown · Choices and optional Multi · Select a string or a list of strings.
+-- CreateSegments · Short list of visible choices · preset:SetValue("High")
+-- CreateStepper · Limits and Increment · amount:SetValue(7)
+-- CreateProgress · Percentage from 0 to 100 · meter:SetValue(80)
+-- CreateColorPicker · Color3 default · picker:SetValue(Color3.fromRGB(90, 160, 255))
+-- CreateLog · Height in Size and initial entries in Default · AddEntry, RemoveEntry and Clear
+
+-- Input and notifications
+
+local status = right:CreateLabel({ Text = "Ready" });
+local log = right:CreateLog({ Size = 100, Default = { "Start" } });
+local toggle = left:CreateToggle({
+    Text = "Notifications",
+    Subtext = "Show a message when testing.",
+    Default = true,
+    Flag = "show_notices",
+});
+local input = left:CreateInput({
+    Text = "Name",
+    Placeholder = "Your name",
+    Default = "Buried",
+    Callback = function(value) status:ChangeText(value); end,
+});
+local test = left:CreateButton({
+    Text = "Test",
+    Callback = function()
+        log:AddEntry("Test");
+        if toggle.Value then library:Notify("Ready", 3, "Buried"); end;
+    end,
+});
+
+-- The arguments to library:Notify(message, duration, title) are the body, duration in seconds and
+-- heading. Save the returned object and call notice:Dismiss() to close it early. Use
+-- log:RemoveEntry(1) to remove an entry by index and log:Clear() to clear the log.
+
+-- Dropdowns
+
+local season = left:CreateDropdown({
+    Text = "Season",
+    Choices = { "Summer", "Winter" },
+    Default = "Winter",
+    Callback = function(value) status:ChangeText(value or "None selected"); end,
+});
+season:AddOption("Spring");
+season:RemoveOption("Summer");
+season:SetOptions({ "Spring", "Winter" }, true);
+season:SetValue("Winter");
+local effects = left:CreateDropdown({
+    Text = "Effects",
+    Multi = true,
+    Choices = { "Snow", "Stars", "Glow" },
+    Default = { "Snow" },
+    Callback = function(values) status:ChangeText(table.concat(values, ", ")); end,
+});
+
+-- Multi-select controls use lists for both Default and Value. Here the selection updates the
+-- status text. Connect your own effects in the callback. Dropdowns, steppers, segments and
+-- progress bars accept a second argument of true in SetValue to suppress the callback.
+
+-- Presets and colors
+
+local amount = right:CreateStepper({
+    Text = "Level",
+    Limits = { 0, 10 },
+    Increment = 1,
+    Default = 5,
+    Callback = function(value) meter:SetValue(value * 10); end,
+});
+local preset = right:CreateSegments({
+    Text = "Preset",
+    Choices = { "Low", "Mid", "High" },
+    Default = "Mid",
+    Callback = function(value)
+        local levels = { Low = 2, Mid = 5, High = 9 };
+        amount:SetValue(levels[value]);
+    end,
+});
+local picker = right:CreateColorPicker({
+    Text = "Color",
+    Default = Color3.fromRGB(90, 160, 255),
+    Callback = function(color) status:ChangeText(color:ToHex()); end,
+});
+
+-- Context menus
+
+-- Right-click the Test button to open its attached menu. Call the submenu's Visibility function
+-- with a dot.
+
+local popup = library:CreateSubWindow({
+    Title = "Actions",
+    Size = UDim2.fromOffset(192, 106),
+    Draggable = true,
+});
+popup:CreateButton({
+    Text = "Clear log",
+    Callback = function()
+        log:Clear();
+        popup.Visibility(false);
+    end,
+});
+test:AssignSub(popup);
+
+-- Tools
+
+-- Both demos include Tools. For your own window, create the tab after your other controls and
+-- before loading a profile or showing the window.
+
+window:CreateTools();
+
+-- If you already have a theme dropdown populated from library.Themes, pass it to
+-- window:CreateTools(theme) to keep its selection in sync with the editor. Repeated calls return
+-- the existing tab.
+
+-- Favorites
+
+-- Right-click a control to pin or unpin it. Select a favorite in Quick access to open its tab and
+-- briefly mark the row. Edit favorites offers a searchable selection list for touch devices and
+-- controls with their own context menus. Tools excludes its own controls. Favorites use the
+-- original tab and control names, so renamed entries may need to be pinned again.
+
+-- Keybinds
+
+-- Click a shortcut and press a new key. Escape or Backspace keeps the previous binding. An
+-- exclamation mark indicates that multiple actions share a key. Give each saved keybind its own
+-- Flag.
+
+-- Theme editor
+
+-- Change the accent, background, panels, text or icons to activate Custom and preview the result.
+-- The remaining colors come from Default. Switching palettes keeps your edits available. Reset
+-- colors restores the five editable colors. Winter decorations are independent of the palette.
+
+-- Tooltips and performance
+
+-- Hover for about half a second to see a tooltip. The fallback is the subtitle or label. Supply
+-- custom help through Tooltip.
+
+left:CreateButton({
+    Text = "Test notification",
+    Tooltip = "Show a notification for three seconds.",
+    Callback = function() library:Notify("Ready", 3, "Buried"); end,
+});
+
+-- Performance mode pauses snow and reduces motion in search, tooltips and color transitions.
+-- Static decorations stay visible. Set PerformanceMode = true in CreateWindow to skip the intro
+-- too. Autoload runs after window creation. Set Tooltips = false to disable hints at startup.
+
+-- Save the selected profile in the test base after making changes. The gallery has no profile
+-- manager. Reserve buried_favorites, buried_tips, buried_performance and flags beginning with
+-- buried_color_ for Tools.
+
+-- Profiles
+
+-- Open the Config tab in the test base.
+
+-- 1. Enter a name and click Create Config. Names must be 1–64 bytes long. Avoid reserved names,
+-- path separators and trailing dots.
+-- 2. Select a profile. Save Config updates the file. Load Config restores saved values.
+-- 3. Enter a new name and click Rename Config. Use Refresh List to rescan the folder.
+-- 4. Set Autoload restores the selected profile on startup. A saved theme overrides Default.
+-- Disable Autoload removes the startup selection.
+-- 5. Click Delete Config twice within five seconds to confirm. Deleting the autoload profile also
+-- disables autoload.
+
+-- The test base keeps the existing Lunal/RellSeas folder for compatibility. It contains one JSON
+-- file per profile and an optional autoload.txt. Reset Menu restores Default and RightShift. Save
+-- the profile to keep these choices.
+
+-- Custom profiles
+
+library.Paths.Folder = "Buried";
+library.Paths.Secondary = "Gallery";
+library.Paths.Data = "Winter";
+left:CreateButton({ Text = "Save", Callback = function() library:Save(); end });
+left:CreateButton({ Text = "Load", Callback = function() library:Load(); end });
+
+-- This example writes Buried/Gallery/Winter.json. Create all controls before calling Load. Only
+-- registered flags are restored. Loading can run callbacks. For separate JSON data, use
+-- library:SaveExternal("notes", data) and library:LoadExternal("notes") in the External
+-- subfolder.
+
+-- Themes and manager
+
+-- Use library.Theme = "Crystal"; to change the palette. Iterate over pairs(library.Themes) to
+-- list names. Register your own objects with library:Register(frame, { BackgroundColor3 =
+-- "Background" }). Remove the binding with library:Unregister(frame). Call
+-- library:RefreshTheme(true) after editing palette values directly.
+
+-- The manager is available through library.Setup. Basics returns services, InputRecorder handles
+-- key events and File wraps file operations. Use a Maid to clean up your own connections,
+-- instances and functions.
+
+local maid = library.Setup:Maid().new();
+maid:GiveTask(function() print("UI closed"); end);
+left:CreateButton({
+    Text = "Exit",
+    Callback = function()
+        maid:DoCleaning();
+        window:Exit();
+    end,
+});
+
+-- Troubleshooting
+
+-- Symptom · Check
+-- Old design · Close the old instance and reopen the latest example. Standalone copies embed
+-- their own library.
+-- Missing snow · Check Christmas, Snow and PerformanceMode. Changing themes only changes colors.
+-- Unexpected palette · Check autoload and save Default in the selected profile if needed.
+-- Hidden window · Check DeferShow and the final Show call. Press the assigned menu key after
+-- hiding the window.
+-- Missing value · Verify the flag, profile name, folder and local file access.
+-- Wrong language · Select EN in the header or set Language to en when creating the window.
+
+-- Show the window after creating all controls.
+window:Show();
