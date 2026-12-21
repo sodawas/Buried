@@ -261,10 +261,26 @@ This example writes Buried/Gallery/Winter.json. Create all controls before calli
 
 Use `library.Theme = "Crystal";` to change the palette. Iterate over `pairs(library.Themes)` to list names. Register your own objects with `library:Register(frame, { BackgroundColor3 = "Background" })`. Remove the binding with `library:Unregister(frame)`. Call `library:RefreshTheme(true)` after editing palette values directly.
 
-The manager is available through library.Setup. Basics returns services, InputRecorder handles key events and File wraps file operations. Use a Maid to clean up your own connections, instances and functions.
+Basics exposes player, players, mouse, input, tween, run, gui and http. Call Basics again to refresh the player and mouse if LocalPlayer was unavailable.
+
+InputRecorder accepts a string, EnumItem or array of keys. Record honors cancel keys even for processed input. Bind skips processed input unless its fourth argument is true. Keep the returned connection for cleanup.
+
+File paths are relative. Write creates missing folders. Parent traversal, drive prefixes and trailing dots or spaces are rejected. Read returns file contents or a folder listing.
+
+ReadJSON and LoadExternal return a decoded value. WriteJSON and SaveExternal return true. On failure these four methods return nil and an error string. Check the error because false is valid JSON.
+
+Maid runs tasks in reverse order. A task may also be another Maid or a table with DoCleaning, Disconnect or Destroy. Tasks added during cleanup wait for the next pass.
 
 ~~~lua
+local files = library.Setup:File();
+local ok, save_error = files:WriteJSON("Buried/Example/preferences.json", { scale = 1 });
+if not ok then warn(save_error); end;
+local settings, read_error = files:ReadJSON("Buried/Example/preferences.json");
+if read_error then warn(read_error); end;
 local maid = library.Setup:Maid().new();
+maid:GiveTask(library.Setup:InputRecorder():Bind(Enum.KeyCode.F6, function()
+    print("F6 pressed");
+end));
 maid:GiveTask(function() print("UI closed"); end);
 left:CreateButton({
     Text = "Exit",

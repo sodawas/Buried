@@ -10,7 +10,6 @@ local UserInputService = services.input;
 local TweenService = services.tween;
 local RunService = services.run;
 local CoreGui = services.gui;
-local HttpService = services.http;
 
 local RGB = Color3.fromRGB;
 local Library = {
@@ -353,30 +352,18 @@ do
         end;
     end;
 
-    function Library:SaveExternal(File, Data)
-        if not File then return; end;
-
-        local Paths = Library.Paths;
-        local Folder, Secondary = Paths["Folder"], "\\External\\";
-        FileService:CreateFolder(Folder);
-        Folder = ("\\" .. Folder .. Secondary); FileService:CreateFolder(Folder);
-
-        local Path = Folder .. tostring(File) .. ".json";
-        FileService:Write(Path, HttpService:JSONEncode(Data));
+    local function external_path(file)
+        return Library.Paths.Folder .. "/External/" .. tostring(file) .. ".json";
     end;
 
-    function Library:LoadExternal(File)
-        if not File then return; end;
+    function Library:SaveExternal(file, data)
+        if not file then return nil, "Missing file name"; end;
+        return FileService:WriteJSON(external_path(file), data);
+    end;
 
-        local Paths = Library.Paths;
-        local Folder, Secondary = Paths["Folder"], "\\External\\";
-        FileService:CreateFolder(Folder);
-        Folder = ("\\" .. Folder .. Secondary); FileService:CreateFolder(Folder);
-
-        local Path = Folder .. tostring(File) .. ".json";
-        local LoadData = FileService:Read(Path);
-        if not LoadData then return; end;
-        return HttpService:JSONDecode(LoadData);
+    function Library:LoadExternal(file)
+        if not file then return nil, "Missing file name"; end;
+        return FileService:ReadJSON(external_path(file));
     end;
 
 track = function(connection)

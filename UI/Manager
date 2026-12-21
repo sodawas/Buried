@@ -5,13 +5,18 @@ local files = {};
 local maid = {};
 
 function setup:Basics()
-    if not services.mouse then
-        services.mouse = game:GetService("Players").LocalPlayer:GetMouse();
+    if not services.players then
+        services.players = game:GetService("Players");
         services.input = game:GetService("UserInputService");
         services.tween = game:GetService("TweenService");
         services.run = game:GetService("RunService");
         services.gui = game:GetService("CoreGui");
         services.http = game:GetService("HttpService");
+    end;
+    local player = services.players.LocalPlayer;
+    if services.player ~= player then
+        services.player = player;
+        services.mouse = player and player:GetMouse();
     end;
     return services;
 end;
@@ -21,33 +26,41 @@ function setup:InputRecorder()
     return input;
 end;
 
-local function matches(keys, name)
-    if type(keys) == "string" then
-        return keys:lower() == name:lower();
+local function key_set(keys)
+    local result = {};
+    local function add(key)
+        if typeof(key) == "EnumItem" then key = key.Name; end;
+        assert(type(key) == "string" and key ~= "", "Expected a key name or EnumItem");
+        result[key:lower()] = true;
     end;
-    for _, key in ipairs(keys) do
-        if key:lower() == name:lower() then return true; end;
+    if type(keys) == "table" and typeof(keys) ~= "EnumItem" then
+        for _, key in ipairs(keys) do add(key); end;
+    else
+        add(keys);
     end;
-    return false;
+    return result;
 end;
 
 function input:Record(on_up, options)
+    assert(type(options) == "table" and type(options.Callback) == "function", "Record requires a Callback");
     local signal = on_up and services.input.InputEnded or services.input.InputBegan;
-    local cancel_keys = options.CancelKeys or { "Escape", "Backspace" };
+    local cancel_keys = key_set(options.CancelKeys or { "Escape", "Backspace" });
+    local allowed = options.Inputs and key_set(options.Inputs);
     local connection;
     connection = signal:Connect(function(event, processed)
-        if processed and not options.IgnoreProc then return; end;
         local name = event.KeyCode.Name;
         if name == "Unknown" then
             if options.Type == "KeyCode" then return; end;
             name = event.UserInputType.Name;
         end;
-        if matches(cancel_keys, name) then
+        local key = name:lower();
+        if cancel_keys[key] then
             connection:Disconnect();
             options.Callback();
             return;
         end;
-        if options.Inputs and not matches(options.Inputs, name) then return; end;
+        if processed and not options.IgnoreProc then return; end;
+        if allowed and not allowed[key] then return; end;
         if options.Break then connection:Disconnect(); end;
         options.Callback(name);
     end);
@@ -69,12 +82,25 @@ function setup:File()
 end;
 
 local function normalize(path)
-    return (path:gsub("\\", "/"):gsub("^/+", ""));
+    assert(type(path) == "string" and not path:find("[:%c]"), "Expected a relative path");
+    local parts = {};
+    for part in path:gsub("\\", "/"):gmatch("[^/]+") do
+        if part ~= "." then
+            assert(not part:find("[. ]$"), "Invalid path component");
+            table.insert(parts, part);
+        end;
+    end;
+    assert(#parts > 0, "Empty path");
+    return table.concat(parts, "/");
 end;
 
 function files:CreateFolder(path)
-    local folder = normalize(path);
-    if not isfolder(folder) then makefolder(folder); end;
+    local folder = "";
+    for part in normalize(path):gmatch("[^/]+") do
+        folder = folder == "" and part or folder .. "/" .. part;
+        if not isfolder(folder) then makefolder(folder); end;
+    end;
+    return folder;
 end;
 
 function files:Read(path)
@@ -84,34 +110,67 @@ function files:Read(path)
 end;
 
 function files:Write(path, data)
-    writefile(normalize(path), data);
+    local file = normalize(path);
+    local parent = file:match("^(.+)/");
+    if parent then self:CreateFolder(parent); end;
+    writefile(file, data);
+end;
+
+function files:ReadJSON(path)
+    local ok, value = pcall(function()
+        local file = normalize(path);
+        assert(isfile(file), "Missing file: " .. file);
+        return game:GetService("HttpService"):JSONDecode(readfile(file));
+    end);
+    if not ok then return nil, tostring(value); end;
+    return value;
+end;
+
+function files:WriteJSON(path, value)
+    local ok, err = pcall(function()
+        local data = game:GetService("HttpService"):JSONEncode(value);
+        self:Write(path, data);
+    end);
+    if not ok then return nil, tostring(err); end;
+    return true;
 end;
 
 function setup:Maid()
     return maid;
 end;
 
+local function cleanup(item)
+    local kind = typeof(item);
+    if kind == "RBXScriptConnection" then
+        item:Disconnect();
+    elseif kind == "Instance" then
+        item:Destroy();
+    elseif kind == "function" then
+        item();
+    elseif kind == "table" then
+        local release = item.DoCleaning or item.Disconnect or item.Destroy;
+        if type(release) == "function" then release(item); end;
+    end;
+end;
+
 function maid.new()
-    local tasks = {};
-    local cleaner = { Tasks = tasks };
+    local cleaner = { Tasks = {} };
+    local cleaning = false;
     function cleaner:GiveTask(item)
-        table.insert(tasks, item);
+        assert(item ~= self and item ~= nil, "Invalid cleanup task");
+        table.insert(self.Tasks, item);
         return item;
     end;
     function cleaner:DoCleaning()
-        for i = #tasks, 1, -1 do
-            local item = table.remove(tasks);
-            local ok, err = pcall(function()
-                if typeof(item) == "RBXScriptConnection" then
-                    item:Disconnect();
-                elseif typeof(item) == "Instance" then
-                    item:Destroy();
-                elseif type(item) == "function" then
-                    item();
-                end;
-            end);
+        if cleaning then return; end;
+        cleaning = true;
+        local pending = table.clone(self.Tasks);
+        table.clear(self.Tasks);
+        for i = #pending, 1, -1 do
+            local ok, err = pcall(cleanup, pending[i]);
             if not ok then warn(err); end;
         end;
+        cleaning = false;
     end;
     return cleaner;
 end;
