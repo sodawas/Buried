@@ -392,6 +392,7 @@ bind = function(...)
     return track(InputService:Bind(...));
 end;
 
+Library.Themes.Custom = table.clone(Library.Themes.Default);
 local active_theme = Library.Theme;
 Library.Theme = nil;
 local function apply_style(obj, entry, duration)
@@ -401,7 +402,7 @@ local function apply_style(obj, entry, duration)
         local value = palette[key] or Library[key];
         if value ~= nil and entry.last[prop] ~= value then
             entry.last[prop] = value;
-            if duration and typeof(value) == "Color3" then
+            if duration and not Library.reduced_motion and typeof(value) == "Color3" then
                 changes[prop] = value;
             else
                 obj[prop] = value;
@@ -646,6 +647,14 @@ local function Build(func, ...)
 end;
 
 local german = {
+    ["Adjust the volume in the live preview."] = "Lautstärke in der Vorschau ändern.",
+    Tools = "Werkzeuge", Favorites = "Favoriten", Keybinds = "Tastenbelegung", Preferences = "Einstellungen",
+    ["Theme editor"] = "Design-Editor", ["Performance mode"] = "Leistungsmodus", ["Quick access"] = "Schnellzugriff",
+    ["Edit favorites"] = "Favoriten bearbeiten", ["Right-click a control to pin it."] = "Rechtsklick zum Anheften.",
+    ["Select a favorite to jump to it."] = "Wähle ein Ziel zum Öffnen.", ["Reset colors"] = "Farben zurücksetzen",
+    ["Pause snow and reduce motion."] = "Schnee pausieren und Animationen reduzieren.",
+    ["Click to rebind. A ! marks a duplicate key."] = "Klicken zum Ändern. ! zeigt doppelte Tasten.",
+    Panels = "Karten", Highlight = "Akzent", Background = "Hintergrund",
     ["Show a message when testing the button or F6."] = "Zeigt beim Testen per Taste F6 oder Schaltfläche eine Meldung an.",
     ["Select multiple items."] = "Mehrere Einträge auswählen.",
     ["Adjust the window background."] = "Ändert die Deckkraft des Fensterhintergrunds.",
@@ -1040,6 +1049,7 @@ function SubFunctions:CreateDropdown(info)
         if index then table.remove(self.Choices, index); self:SetValue(self.Value); end;
     end;
     function control:AssignSub(sub)
+        self.has_sub = true;
         field.MouseButton2Up:Connect(function()
             sub.Move(UDim2.fromOffset(Mouse.X, Mouse.Y));
             sub.Visibility(true);
@@ -1170,6 +1180,7 @@ local widgets = {
         local SubUI;
         local Connections = {}
         function nself:AssignSub(Sub)
+            self.has_sub = true;
             local SettingsUI = Sub.BackUI;
             SubUI = Sub;
 
@@ -1344,6 +1355,7 @@ local widgets = {
         local SubUI;
         local Connections = {};
         function nself:AssignSub(Sub)
+            self.has_sub = true;
             local SettingsUI = Sub.BackUI;
             SubUI = Sub;
 
@@ -1487,20 +1499,25 @@ local widgets = {
         function nself:SetKey(Key)
             nself.Value = Key;
             Update();
+            if nself.on_key_changed then nself.on_key_changed(); end;
 
             if Old then connections[Old] = nil; Old:Disconnect(); end; Old = nil;
             if not Key then return; end;
 
-            Old = bind(Key, Build(nself.Fire, nself));
+            Old = bind(Key, function()
+                if not Library.recording_key then nself:Fire(); end;
+            end);
         end;
 
         local Doing = false;
         function nself.Start()
-            if Doing then return; end;
+            if Doing or Library.recording_key then return; end;
             Doing = true;
+            Library.recording_key = nself;
             local Found = false;
             local function Recieved(Key)
-                nself:SetKey(Key);
+                nself:SetKey(Key or nself.Value);
+                task.defer(function() Library.recording_key = nil; end);
                 Found = true;
                 Doing = false;
             end;
@@ -1546,6 +1563,7 @@ local widgets = {
         local SubUI;
         local Connections = {};
         function nself:AssignSub(Sub)
+            self.has_sub = true;
             local SettingsUI = Sub.BackUI;
             SubUI = Sub;
 
@@ -1771,6 +1789,7 @@ local widgets = {
         local SubUI;
         local Connections = {};
         function nself:AssignSub(Sub)
+            self.has_sub = true;
             local SettingsUI = Sub.BackUI;
             SubUI = Sub;
 
@@ -2307,7 +2326,7 @@ Library.Create("UIGradient", {
     });
     Library:ApplyCorner(HueCursor, 2);
 
-    local function ApplyColor()
+    local function ApplyColor(silent)
         local color = Color3.fromHSV(hue, sat, val);
         nself.Value = color;
         Preview.BackgroundColor3 = color;
@@ -2326,7 +2345,7 @@ Library.Create("UIGradient", {
             Library.Theme = "Custom";
         end;
 
-        task.spawn(nself.Callback, color);
+        if not silent then task.spawn(nself.Callback, color); end;
     end;
 
     local svDragging = false;
@@ -2395,10 +2414,10 @@ Library.Create("UIGradient", {
         end;
     end;
 
-    function nself:SetValue(color)
+    function nself:SetValue(color, silent)
         nself.Value = color;
         hue, sat, val = Color3.toHSV(color);
-        ApplyColor();
+        ApplyColor(silent);
     end;
 
     nself.Fire = function(self) task.spawn(self.Callback, self.Value); end;
@@ -2622,6 +2641,7 @@ local function make(class, parent, props)
 end;
 
 local function animate(obj, duration, props)
+    if Library.reduced_motion then duration = 0; end;
     local tween = tween_service:Create(obj, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props);
     tween:Play();
     return tween;
@@ -2823,7 +2843,14 @@ function Library:CreateWindow(WINFO)
     local MinSize = offset(width, 50);
     local maid = { GiveTask = function(_, connection) return track(connection); end };
     Library.Theme = Window.Theme or "Default";
-    if Window.StartupAnimation then intro(); end;
+    Window.rows = {};
+    function Window:SetPerformanceMode(value)
+        self.PerformanceMode = value == true;
+        Library.reduced_motion = self.PerformanceMode;
+        if self.set_snow then self.set_snow(not self.PerformanceMode); end;
+    end;
+    Window:SetPerformanceMode(Window.PerformanceMode);
+    if Window.StartupAnimation and not Window.PerformanceMode then intro(); end;
     local Background = Library.Create("Frame", {
         Parent = ScreenUI,
         Visible = false,
@@ -2969,6 +2996,7 @@ function Library:CreateWindow(WINFO)
     Library:ApplyPadding(RightBottom, 10);
 
     function Window:Visibility(Value)
+        if Window.HideTooltip then Window.HideTooltip(); end;
         dismiss_popup();
         if Value == nil then Value = not ScreenUI.Enabled; end;
         if not Value and Window.CloseSearch then Window:CloseSearch(); end;
@@ -2979,6 +3007,7 @@ function Library:CreateWindow(WINFO)
     local toggle_search;
     close_button.Activated:Connect(function() Window:Visibility(false); end);
     function Window:Minimize(value)
+        if Window.HideTooltip then Window.HideTooltip(); end;
         dismiss_popup();
         if value ~= nil and value == Minimized then return; end;
         if MiniDB then return; end;
@@ -3168,7 +3197,7 @@ function Library:CreateWindow(WINFO)
         end;
         animate(search_box, .16, { TextTransparency = enabled and 0 or 1 });
         transition = tween_service:Create(search_frame,
-            TweenInfo.new(enabled and .29 or .19, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+            TweenInfo.new(Window.PerformanceMode and 0 or (enabled and .29 or .19), Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
             { Size = enabled and UDim2.new(1, -180, 0, 34) or offset(0, 34) });
         transition.Completed:Once(function(status)
             if closed or status ~= Enum.PlaybackState.Completed or searching ~= enabled then return; end;
@@ -3190,6 +3219,7 @@ function Library:CreateWindow(WINFO)
         search_box.PlaceholderText = language == "de" and "Suchen …" or "Search …";
         empty.Text = language == "de" and "Keine Treffer in diesem Tab" or "No matches in this tab";
         for _, refresh in pairs(localized) do refresh(); end;
+        if self.refresh_favorites then self.refresh_favorites(); end;
         if search_box.Text ~= "" then filter(); end;
     end;
     Window:SetLanguage(language);
@@ -3200,7 +3230,8 @@ function Library:CreateWindow(WINFO)
     clear.Activated:Connect(function() search_box.Text = ""; search_box:CaptureFocus(); end);
     search_box:GetPropertyChangedSignal("Text"):Connect(filter);
     listen(UserInputService.InputBegan, function(event)
-            if searching and event.KeyCode == Enum.KeyCode.Escape then
+        if Library.recording_key then return; end;
+        if searching and event.KeyCode == Enum.KeyCode.Escape then
             toggle_search(false);
         elseif ScreenUI.Enabled and not Minimized and event.KeyCode == Enum.KeyCode.F
             and not UserInputService:GetFocusedTextBox()
@@ -3311,13 +3342,11 @@ function Library:CreateWindow(WINFO)
             end;
         end;
         ornament(bow, 0, 1, 5, 5, gold, 16);
-        if Window.Snow == false then
-            maid:GiveTask(root:GetPropertyChangedSignal("Size"):Connect(function()
-                trim.Visible = root.Size.Y.Offset > height - 20;
-                bow.Visible = trim.Visible;
-            end));
-            return;
-        end;
+        maid:GiveTask(root:GetPropertyChangedSignal("Size"):Connect(function()
+            trim.Visible = root.Size.Y.Offset > height - 20;
+            bow.Visible = trim.Visible;
+        end));
+        if Window.Snow == false then return; end;
         local random = Random.new();
         local flakes = {};
         for i = 1, 48 do
@@ -3332,18 +3361,19 @@ function Library:CreateWindow(WINFO)
             end;
             flakes[i] = { obj = flake, x = random:NextNumber(14, width - 14), y = random:NextNumber(0, height), speed = random:NextNumber(16, 44) };
         end;
+        Window.set_snow = function(visible)
+            for _, flake in ipairs(flakes) do flake.obj.Visible = visible; end;
+        end;
+        Window.set_snow(not Window.PerformanceMode);
         local elapsed = 0;
         local delta = 0;
         maid:GiveTask(run_service.RenderStepped:Connect(function(dt)
-            if not screen.Enabled or not root.Visible then return; end;
+            if Window.PerformanceMode or not screen.Enabled or not root.Visible then return; end;
             delta += dt;
             if delta < 1 / 30 then return; end;
             elapsed += delta;
             delta = 0;
-            local expanded = root.Size.Y.Offset > height - 20;
-            trim.Visible = expanded;
-            bow.Visible = expanded;
-            if not expanded then return; end;
+            if not trim.Visible then return; end;
             for i, flake in ipairs(flakes) do
                 flake.obj.Position = offset(flake.x + math.sin(elapsed + i) * 11, (flake.y + elapsed * flake.speed) % (height + 12) - 6);
                 if i % 4 == 0 then
@@ -3517,6 +3547,7 @@ function Library:CreateWindow(WINFO)
         end;
 
         function Tab.Focus(c)
+        if Window.HideTooltip then Window.HideTooltip(); end;
         dismiss_popup();
             local TweenInfo = TweenInfo.new(.05, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut);
             c = c or false;
@@ -3644,6 +3675,8 @@ function Library:CreateWindow(WINFO)
             });
 
             Section.Tab = Tab;
+            Section.frame = SF;
+            Section.registered = {};
             function Section:Search(query)
                 local needle = query:lower();
                 local function matches(value)
@@ -3671,18 +3704,242 @@ function Library:CreateWindow(WINFO)
             function Section:AddContent(Object, Value)
                 if (not Value) or (not Object) then return; end;
                 self.Contents[Object] = Value;
+                if self.building and not self.registered[Object] then
+                    self.registered[Object] = true;
+                    local entry = { row = Object, info = self.building, section = self };
+                    table.insert(Window.rows, entry);
+                    if Window.register_row then Window.register_row(entry); end;
+                end;
             end;
 
             function Section:Visibility(Value)
                 SF.Visible = Value or false;
             end;
 
-            setmetatable(Section, { __index = SubFunctions })
+            setmetatable(Section, { __index = function(section, key)
+                local factory = SubFunctions[key];
+                if not factory then return; end;
+                local create = function(target, info)
+                    info = info or {};
+                    target.building = info;
+                    local result = factory(target, info);
+                    target.building = nil;
+                    if key == "CreateKeybind" and Window.add_key then Window.add_key(result); end;
+                    return result;
+                end;
+                rawset(section, key, create);
+                return create;
+            end });
 
             return Section;
         end;
 
         return Tab;
+    end;
+
+    function Window:CreateTools(theme_picker)
+        if self.Tools then return self.Tools; end;
+        local tools = self:CreateTab({ Title = "Tools" });
+        self.Tools = tools;
+        local favorites = tools:CreateSection({ Title = "Favorites", Side = "Left" });
+        local keys = tools:CreateSection({ Title = "Keybinds", Side = "Left" });
+        local settings = tools:CreateSection({ Title = "Preferences", Side = "Right" });
+        local colors = tools:CreateSection({ Title = "Theme editor", Side = "Right" });
+        local entries, pinned = {}, {};
+        local function say(en, de)
+            return language == "de" and de or en;
+        end;
+        local tip = Library.Create("TextLabel", {
+            Parent = screen, Visible = false, ZIndex = 3500, TextSize = 14, TextWrapped = true,
+            Size = offset(220, 0), AutomaticSize = Enum.AutomaticSize.Y, BorderSizePixel = 0,
+            TextXAlignment = Enum.TextXAlignment.Left, Active = false,
+        }, { BackgroundColor3 = "Background2", TextColor3 = "Text", FontFace = "Font" });
+        Library:ApplyCorner(tip, 5);
+        Library:ApplyStroke(tip, "Accent1", 1, "Round");
+        Library.Create("UIPadding", {
+            Parent = tip, PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+            PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+        });
+        local hovered;
+        local function hide_tip()
+            hovered = nil;
+            tip.Visible = false;
+        end;
+        self.HideTooltip = hide_tip;
+        local function attach_hint(row, info, hint)
+            row.MouseLeave:Connect(function() if hovered == row then hide_tip(); end; end);
+            row.MouseEnter:Connect(function()
+                if self.Tooltips == false then return; end;
+                hovered = row;
+                task.delay(.48, function()
+                    if closed or hovered ~= row or not row.Parent or not row.Visible or not screen.Enabled or active_popup then return; end;
+                    local message = info.Tooltip or info.Subtext or "";
+                    if message == "" then message = info.Text or ""; end;
+                    tip.Text = translate(message) .. (hint and ("\n" .. hint()) or "");
+                    local x = math.clamp(Mouse.X + 12, 4, math.max(4, screen.AbsoluteSize.X - 226));
+                    local above = Mouse.Y > screen.AbsoluteSize.Y * .6;
+                    local y = Mouse.Y + (above and -16 or 22);
+                    tip.AnchorPoint = Vector2.new(0, above and 1 or 0);
+                    tip.Position = offset(x, y + 4);
+                    tip.Visible = true;
+                    tip.TextTransparency = 1;
+                    tip.BackgroundTransparency = 1;
+                    animate(tip, .14, { Position = offset(x, y), TextTransparency = 0, BackgroundTransparency = .03 });
+                end);
+            end);
+        end;
+        local function jump(name)
+            local entry = entries[name];
+            if not entry or not entry.row.Parent then return; end;
+            hide_tip();
+            self:CloseSearch();
+            entry.section.Tab.Focus();
+            task.defer(function()
+                if closed or not entry.row.Parent then return; end;
+                local column = entry.section.frame.Parent;
+                if not column then return; end;
+                local target = column.CanvasPosition.Y + (entry.row.AbsolutePosition.Y - column.AbsolutePosition.Y) / ui_scale.Scale - 14;
+                animate(column, .22, { CanvasPosition = Vector2.new(0, math.max(0, target)) });
+                local marker = pane(entry.row, offset(-6, 0), UDim2.new(0, 3, 1, 0), Library.Themes[Library.Theme].Highlight, 0, 30, 1);
+                task.delay(1.3, function() if not closed then marker:Destroy(); end; end);
+            end);
+        end;
+        local quick;
+        quick = favorites:CreateDropdown({
+            Text = "Quick access", Choices = {}, Subtext = "Select a favorite to jump to it.",
+            Callback = function(name)
+                if name then jump(name); quick:SetValue(nil, true); end;
+            end,
+        });
+        local function refresh_favorites()
+            quick:ChangeText(translate("Quick access") .. "  (" .. #pinned .. ")");
+        end;
+        local function update_pins(values)
+            pinned = table.clone(values);
+            quick:SetOptions(pinned, true);
+            refresh_favorites();
+        end;
+        local manage = favorites:CreateDropdown({
+            Text = "Edit favorites", Choices = {}, Multi = true, Default = {},
+            Subtext = "Right-click a control to pin it.", Flag = "buried_favorites",
+            Callback = update_pins,
+        });
+        self.Favorites = manage;
+        self.refresh_favorites = refresh_favorites;
+        local function pin(name)
+            local values = table.clone(manage.Value);
+            local index = table.find(values, name);
+            if index then table.remove(values, index); else table.insert(values, name); end;
+            manage:SetValue(values);
+            Library:Notify(name, 2, index and say("Unpinned", "Entfernt") or say("Pinned", "Angeheftet"));
+        end;
+        local function register(entry)
+            local info, row = entry.info, entry.row;
+            if entry.section.Tab == tools then
+                if info.Tooltip or info.Subtext and info.Subtext ~= "" then attach_hint(row, info); end;
+                return;
+            end;
+            local label = info.Text or entry.section.Contents[row];
+            if not label or label == "" then return; end;
+            local name = entry.section.Tab.Title .. " / " .. label;
+            local num = 1;
+            while entries[name] do
+                num += 1;
+                name = entry.section.Tab.Title .. " / " .. label .. " (" .. num .. ")";
+            end;
+            entries[name] = entry;
+            manage:AddOption(name);
+            attach_hint(row, info, function()
+                if info.has_sub then return say("Right-click for actions", "Rechtsklick für Aktionen"); end;
+                if table.find(pinned, name) then return say("Right-click to unpin", "Rechtsklick zum Entfernen"); end;
+                return say("Right-click to pin", "Rechtsklick zum Anheften");
+            end);
+            row.InputBegan:Connect(function(input)
+                hide_tip();
+                if input.UserInputType == Enum.UserInputType.MouseButton2 and not info.has_sub and not active_popup then pin(name); end;
+            end);
+        end;
+        for _, entry in ipairs(self.rows) do register(entry); end;
+        self.register_row = register;
+        update_pins(manage.Value);
+        local key_rows = {};
+        local function refresh_keys()
+            if closed then return; end;
+            local counts = {};
+            for _, item in ipairs(key_rows) do
+                local key = item.bind.Value;
+                if key then counts[key] = (counts[key] or 0) + 1; end;
+            end;
+            for _, item in ipairs(key_rows) do
+                local key = item.bind.Value;
+                local warning = key and counts[key] > 1 and "!  " or "";
+                item.button:ChangeText(warning .. item.bind.Text .. "   ·   " .. (key or "—"));
+            end;
+        end;
+        local function add_key(binding)
+            local button = keys:CreateButton({
+                Text = binding.Text,
+                Tooltip = "Click to rebind. A ! marks a duplicate key.",
+                Callback = function()
+                    if Library.recording_key then return; end;
+                    for _, item in ipairs(key_rows) do
+                        if item.bind == binding then item.button:ChangeText(say("Press a key…", "Taste drücken…")); end;
+                    end;
+                    binding.Start();
+                end,
+            });
+            table.insert(key_rows, { button = button, bind = binding });
+            binding.on_key_changed = function()
+                refresh_keys();
+            end;
+            refresh_keys();
+        end;
+        for _, binding in ipairs(Library.Created.Binds) do add_key(binding); end;
+        self.add_key = add_key;
+        settings:CreateToggle({
+            Text = "Tooltips", Default = self.Tooltips ~= false, Flag = "buried_tips",
+            Callback = function(value) self.Tooltips = value; hide_tip(); end,
+        });
+        self.performance_toggle = settings:CreateToggle({
+            Text = "Performance mode", Default = self.PerformanceMode == true, Flag = "buried_performance",
+            Subtext = "Pause snow and reduce motion.",
+            Callback = function(value) self:SetPerformanceMode(value); end,
+        });
+        local pickers = {};
+        local function apply_custom()
+            Library.Theme = "Custom";
+            if theme_picker and theme_picker.Value ~= "Custom" then theme_picker:SetValue("Custom", true); end;
+        end;
+        for _, key in ipairs({ "Highlight", "Background", "Background2", "Text", "Icons" }) do
+            local field = key;
+            local picker = colors:CreateColorPicker({
+                Text = field == "Background2" and "Panels" or field,
+                Default = Library.Themes.Custom[field], Flag = "buried_color_" .. field,
+                Callback = function(color)
+                    Library.Themes.Custom[field] = color;
+                    apply_custom();
+                end,
+            });
+            picker.Load = function(control, color)
+                if typeof(color) ~= "Color3" then return; end;
+                control:SetValue(color, true);
+                Library.Themes.Custom[field] = color;
+                if Library.Theme == "Custom" then Library:RefreshTheme(true); end;
+            end;
+            pickers[field] = picker;
+        end;
+        colors:CreateButton({
+            Text = "Reset colors",
+            Callback = function()
+                for key, picker in pairs(pickers) do
+                    local color = Library.Themes.Default[key];
+                    picker:SetValue(color, true);
+                    Library.Themes.Custom[key] = color;
+                end;
+                apply_custom();
+            end,
+        });
+        return tools;
     end;
 
     function Window:SetTransparency(value)
