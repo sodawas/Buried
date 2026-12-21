@@ -2695,7 +2695,7 @@ function Library:Artwork(name)
 end;
 
 local function intro()
-    local amber = rgb(255, 139, 43);
+    local amber = rgb(255, 149, 32);
     local ivory = rgb(255, 241, 209);
     local stage = pane(screen, scale(.5, .5), offset(540, 184), white, 1, 101);
     stage.AnchorPoint = center;
@@ -2732,18 +2732,26 @@ local function intro()
     if title.Visible then animate(title, .34, { TextTransparency = 0 }); end;
     local hot = pane(stage, offset(48, 118), offset(0, 0), white, 1, 106);
     for i = 1, 7 do
-        ray(hot, 0, 0, 35 + 17 * i, i * 5, amber, .76 + .032 * i, 106);
+        ray(hot, 0, 0, 44 + 19 * i, i * 6, amber, .57 + .055 * i, 106);
     end;
-    ray(hot, 0, 0, 150, 2, ivory, .05, 107);
-    ray(hot, 0, 0, 26, 6, white, 0, 108);
-    local beam = ray(stage, 270, 118, 490, 2, amber, 1, 105);
+    ray(hot, 0, 0, 176, 3, ivory, .02, 107);
+    ray(hot, 0, 0, 38, 8, white, 0, 108);
+    local halo = ray(stage, 270, 118, 510, 13, amber, 1, 104);
+    local beam = ray(stage, 270, 118, 490, 3, amber, 1, 105);
+    local core = ray(stage, 270, 118, 450, 1, ivory, 1, 106);
     task.wait(.25);
-    animate(beam, .35, { BackgroundTransparency = .08 });
+    animate(halo, .34, { BackgroundTransparency = .73 });
+    animate(beam, .3, { BackgroundTransparency = 0 });
+    animate(core, .28, { BackgroundTransparency = .15 });
     local sweep = tween_service:Create(hot, TweenInfo.new(.78, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = offset(372, 118) });
     sweep:Play();
     sweep.Completed:Wait();
     local flash = ray(hot, 0, 0, 12, 4, ivory, 0, 109);
-    animate(flash, .12, { Size = offset(350, 8) });
+    animate(flash, .12, { Size = offset(368, 10) });
+    animate(halo, .12, { Size = offset(525, 21), BackgroundTransparency = .47 });
+    local glint = ray(hot, 0, 0, 4, 2, ivory, .15, 110);
+    glint.Rotation = 70;
+    animate(glint, .12, { Size = offset(69, 2) });
     local random = Random.new(1987);
     for i = 1, 20 do
         local ember = pane(stage, offset(372, 118), offset(random:NextInteger(1, 4), 1), amber, .1, 108);
@@ -2752,6 +2760,7 @@ local function intro()
         });
     end;
     task.wait(.12);
+    animate(halo, .42, { Size = offset(490, 9), BackgroundTransparency = .81 });
     animate(flash, .37, { Size = offset(485, 1), BackgroundTransparency = 1 });
     animate(hot, .49, { Position = offset(508, 118) });
     for _, item in ipairs(hot:GetChildren()) do
@@ -3241,6 +3250,9 @@ function Library:CreateWindow(WINFO)
         end);
         transition:Play();
         if enabled then search_box:CaptureFocus(); end;
+    end;
+    function Window:OpenSearch()
+        if not Minimized and ScreenUI.Enabled then toggle_search(true); end;
     end;
     function Window:CloseSearch() toggle_search(false); end;
     function Window:SetLanguage(value)
