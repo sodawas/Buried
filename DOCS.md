@@ -230,10 +230,20 @@ Open the Config tab in the test base.
 1. Enter a name and click **Create Config**. Names must be 1–64 bytes long. Avoid reserved names, path separators and trailing dots.
 2. Select a profile. **Save Config** updates the file. **Load Config** restores saved values.
 3. Enter a new name and click **Rename Config**. Use **Refresh List** to rescan the folder.
-4. **Set Autoload** restores the selected profile on startup. A saved theme overrides Default. **Disable Autoload** removes the startup selection.
-5. Click **Delete Config** twice within five seconds to confirm. Deleting the autoload profile also disables autoload.
+4. Set Autoload restores the selected profile on startup. Disable Autoload clears it.
+5. Delete Config opens a confirmation dialog. Deleting the autoload profile clears autoload.
+6. Select a saved profile, enter a new name and choose Duplicate Config to copy its saved values.
+7. Export JSON copies saved features. Paste JSON under Transfer, enter a new name and press Import JSON. Load the imported profile to activate it.
+8. Save UI settings stores the theme, custom colors, menu key, favorites and preferences in Buried/TestBase/interface.dat. It loads on startup independently of profiles. Reset Menu restores Default and RightShift.
+9. Auto-save is off initially. When enabled it checks for changes every five seconds and at menu exit. Create, Save and Load set the active profile. Selecting another name alone keeps the active profile unchanged. Previous file contents are kept in .bak files.
 
-The test base uses the Buried/TestBase folder. It contains one JSON file per profile and an optional autoload.txt. Reset Menu restores Default and RightShift. Save the profile to keep these choices.
+Loader
+Use the following code with Latest, Stable or a full commit ID. Latest resolves main. Stable uses a fixed revision. Network requests retry up to three times. The first launch after a build change shows the commit message if available. The initial loader download requires GitHub access.
+
+~~~lua
+local url = "https://raw.githubusercontent.com/sodawas/Buried/main/loader.luau?launch=" .. os.time();
+assert(loadstring(game:HttpGet(url, true)))("Latest");
+~~~
 
 ### Custom profiles
 
@@ -271,7 +281,7 @@ left:CreateButton({
 | --- | --- |
 | Old design | Close the old instance and reopen the latest example. Standalone copies embed their own library. |
 | Missing snow | Check Christmas, Snow and PerformanceMode. Changing themes only changes colors. |
-| Unexpected palette | Check autoload and save Default in the selected profile if needed. |
+| Unexpected palette | Choose Default and save UI settings. |
 | Hidden window | Check DeferShow and the final Show call. Press the assigned menu key after hiding the window. |
 | Missing value | Verify the flag, profile name, folder and local file access. |
 | Wrong language | Select EN in the header or set Language to en when creating the window. |

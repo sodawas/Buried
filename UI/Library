@@ -1,7 +1,7 @@
-local revision = ...;
+local revision, fetch = ...;
 if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = "main"; end;
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/UI/";
-local Setup = loadstring(game:HttpGet(repo .. "Manager"))();
+local Setup = assert(loadstring(fetch and fetch(repo .. "Manager", "Manager") or game:HttpGet(repo .. "Manager")))();
 local InputService = Setup:InputRecorder();
 local FileService = Setup:File();
 local services = Setup:Basics();

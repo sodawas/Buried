@@ -9,11 +9,11 @@ local function get_revision()
     end);
     if ok and type(sha) == "string" and #sha == 40 and sha:match("^%x+$") then return sha; end;
 end;
-local revision = ...;
+local revision, fetch, notes = ...;
 if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = get_revision(); end;
 local build_id = revision and revision:sub(1, 8) or "Unavailable";
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. (revision or "main") .. "/UI/";
-local library = loadstring(game:HttpGet(repo .. "Library"))(revision);
+local library = assert(loadstring(fetch and fetch(repo .. "Library", "Library") or game:HttpGet(repo .. "Library")))(revision, fetch);
 local setup = library.Setup;
 
 local maid = setup:Maid().new();
@@ -177,8 +177,6 @@ local config_name = configs:CreateInput({
     Default = "",
 });
 local profile = configs:CreateDropdown({ Text = "Config", Choices = {} });
-local pending_delete;
-local delete_until = 0;
 local busy = false;
 
 local function config_path(name)
@@ -233,18 +231,94 @@ local function set_autoload(name)
     status:ChangeText(name and ("Autoload: " .. name) or "Autoload off");
 end;
 
-local function load_config(name)
-    local ok, data = pcall(function()
-        return http_service:JSONDecode(readfile(config_path(name)));
-    end);
-    if not ok or type(data) ~= "table" or not library.Themes[data.menu_theme]
-        or type(data.menu_key) ~= "string" or data.menu_key == "" then
-        return "Invalid config: " .. name;
+local active, last_saved, last_ui;
+local auto_save = false;
+local rules = {};
+local ui_path = folder .. "/interface.dat";
+local auto_path = folder .. "/autosave.txt";
+local active_label = configs:CreateLabel({ Text = "Active: none" });
+local function activate(name)
+    active = name;
+    active_label:ChangeText("Active: " .. (name or "none"));
+end;
+local function ensure_folder()
+    if not isfolder("Buried") then makefolder("Buried"); end;
+    if not isfolder(folder) then makefolder(folder); end;
+end;
+local function store(path, raw)
+    ensure_folder();
+    local previous = isfile(path) and readfile(path);
+    if previous == raw then return; end;
+    if previous then writefile(path .. ".bak", previous); end;
+    writefile(path, raw);
+    assert(readfile(path) == raw, "File verification failed");
+end;
+local function snapshot(interface)
+    local data = {};
+    for key, widget in pairs(library.Created.Flags) do
+        if (rules[key] == nil) == interface then
+            local value = widget.Value;
+            if typeof(value) == "Color3" then
+                value = { R = math.round(value.R * 255), G = math.round(value.G * 255), B = math.round(value.B * 255) };
+            end;
+            data[key] = value;
+        end;
     end;
-    library.Paths.Data = name;
-    library:Load();
+    if interface then data.menu_key = data.menu_key or "RightShift"; end;
+    return http_service:JSONEncode(data);
+end;
+local function parse_profile(raw)
+    if type(raw) ~= "string" or #raw > 65536 then return; end;
+    local ok, data = pcall(http_service.JSONDecode, http_service, raw);
+    if not ok or type(data) ~= "table" then return; end;
+    local values, found = {}, false;
+    for key, rule in pairs(rules) do
+        local value = data[key];
+        if value == nil then value = rule.default; else found = true; end;
+        if type(value) ~= type(rule.default) then return; end;
+        if rule.limits and not (value >= rule.limits[1] and value <= rule.limits[2] and value % 1 == 0) then return; end;
+        values[key] = value;
+    end;
+    if found or (library.Themes[data.menu_theme] and type(data.menu_key) == "string") then return values; end;
+end;
+local function save_ui()
+    local raw = snapshot(true);
+    store(ui_path, raw);
+    last_ui = raw;
+end;
+local function load_ui(data)
+    if type(data) ~= "table" or not library.Themes[data.menu_theme] or type(data.menu_key) ~= "string" then return false; end;
+    for key, widget in pairs(library.Created.Flags) do
+        local value = data[key];
+        if not rules[key] and value ~= nil then
+            if key:match("^buried_color_") and type(value) == "table" then
+                widget:Load(Color3.fromRGB(value.R, value.G, value.B));
+            elseif key == "menu_key" or key == "menu_theme" or type(value) == type(widget.Value) then
+                widget:Load(value);
+            end;
+        end;
+    end;
+    last_ui = snapshot(true);
+    return true;
+end;
+local function save_profile(name)
+    local raw = snapshot(false);
+    store(config_path(name), raw);
+    last_saved = raw;
+    activate(name);
+end;
+local function load_config(name)
+    local raw = readfile(config_path(name));
+    local data = parse_profile(raw);
+    if not data then return "Invalid config: " .. name; end;
+    if not isfile(ui_path) and load_ui(http_service:JSONDecode(raw)) then save_ui(); end;
+    for key, value in pairs(data) do library.Created.Flags[key]:Load(value); end;
+    last_saved = snapshot(false);
+    activate(name);
     return "Loaded " .. name .. ".";
 end;
+
+
 
 local function run_action(action)
     if busy then return; end;
@@ -265,8 +339,6 @@ local function config_button(section, text, action, needs_selection, needs_name)
         run_action(function()
             local name = profile.Value;
             local target = config_name.Value:match("^%s*(.-)%s*$");
-            local confirmed = name and pending_delete == name and os.clock() <= delete_until;
-            pending_delete = nil;
             if needs_selection and (not name or not valid_name(name) or not isfile(config_path(name))) then
                 return "Select an existing config first.";
             end;
@@ -283,22 +355,20 @@ local function config_button(section, text, action, needs_selection, needs_name)
                     return "That file already exists.";
                 end;
             end;
-            return action(name, target, confirmed);
+            return action(name, target);
         end);
     end);
 end;
 
 config_button(configs, "Create Config", function(_, target)
-    library.Paths.Data = target;
-    library:Save();
+    save_profile(target);
     refresh(target);
     config_name:SetValue("");
     return "Created " .. target .. ".";
 end, false, true);
 
 config_button(configs, "Save Config", function(name)
-    library.Paths.Data = name;
-    library:Save();
+    save_profile(name);
     return "Saved " .. name .. ".";
 end, true);
 
@@ -314,24 +384,94 @@ config_button(configs, "Rename Config", function(name, target)
         set_autoload(target);
     end;
     delfile(config_path(name));
+    if active == name then activate(target); end;
     refresh(target);
     config_name:SetValue("");
     return "Renamed to " .. target .. ".";
 end, true, true);
 
-config_button(configs, "Delete Config", function(name, _, confirmed)
-    if not confirmed then
-        pending_delete = name;
-        delete_until = os.clock() + 5;
-        return "Click Delete again within 5s to delete " .. name .. ".";
+local function confirm_delete(name)
+    local shade = make("TextButton", library.ScreenUI, {
+        Name = "ConfirmDelete", Size = scale(1, 1), Text = "", BackgroundColor3 = rgb(0, 0, 0),
+        BackgroundTransparency = .4, AutoButtonColor = false, ZIndex = 5000,
+    });
+    local panel = pane(shade, scale(.5, .5), offset(364, 158), rgb(26, 24, 36), 0, 5001, 8);
+    panel.AnchorPoint = center;
+    caption(panel, "Delete profile?", offset(12, 12), offset(340, 26), white, 18, 5002);
+    local title = caption(panel, name, offset(12, 39), offset(340, 60), gold, 14, 5002);
+    title.TextWrapped = true;
+    local function choice(text, x, color, callback)
+        local button = make("TextButton", panel, {
+            Position = offset(x, 106), Size = offset(160, 36), Text = text, Font = bold,
+            TextSize = 14, TextColor3 = white, BackgroundColor3 = color, ZIndex = 5003,
+        });
+        make("UICorner", button, { CornerRadius = UDim.new(0, 5) });
+        button.Activated:Connect(function()
+            shade:Destroy();
+            if callback then run_action(callback); end;
+        end);
     end;
-    if get_autoload() == name then
-        set_autoload(nil);
-    end;
-    delfile(config_path(name));
-    refresh();
-    return "Deleted " .. name .. ".";
+    choice("Cancel", 16, rgb(55, 51, 72));
+    choice("Delete", 188, rgb(163, 46, 67), function()
+        if not isfile(config_path(name)) then return "Profile no longer exists."; end;
+        if get_autoload() == name then set_autoload(nil); end;
+        delfile(config_path(name));
+        if active == name then activate(nil); end;
+        refresh(active);
+        return "Deleted " .. name .. ".";
+    end);
+end;
+config_button(configs, "Delete Config", confirm_delete, true);
+config_button(configs, "Duplicate Config", function(name, target)
+    local raw = readfile(config_path(name));
+    if not parse_profile(raw) then return "Invalid profile."; end;
+    store(config_path(target), raw);
+    refresh(target);
+    config_name:SetValue("");
+    return "Duplicated as " .. target .. ".";
+end, true, true);
+local transfer = create_section(tabs.config, "Transfer", "Left");
+local json_input = transfer:CreateInput({ Text = "Profile JSON", Placeholder = "Paste JSON here", Default = "" });
+config_button(transfer, "Export JSON", function(name)
+    local values = parse_profile(readfile(config_path(name)));
+    if not values then return "Invalid profile."; end;
+    local raw = http_service:JSONEncode(values);
+    json_input:SetValue(raw);
+    if setclipboard and pcall(setclipboard, raw) then return "Copied saved profile to clipboard."; end;
+    return "Select and copy the JSON field.";
 end, true);
+config_button(transfer, "Import JSON", function(_, target)
+    local values = parse_profile(json_input.Value);
+    if not values then return "Invalid profile JSON."; end;
+    store(config_path(target), http_service:JSONEncode(values));
+    refresh(target);
+    config_name:SetValue("");
+    return "Imported " .. target .. ". Load it to activate.";
+end, false, true);
+config_button(appearance, "Save UI settings", function()
+    save_ui();
+    return "Interface saved separately.";
+end);
+config_button(appearance, "Load UI settings", function()
+    if not isfile(ui_path) then return "No interface saved."; end;
+    if not load_ui(http_service:JSONDecode(readfile(ui_path))) then return "Invalid interface."; end;
+    return "Interface loaded.";
+end);
+local auto_toggle = configs:CreateToggle({
+    Text = "Auto-save", Default = false, Subtext = "Save UI and active profile changes every 5 seconds.",
+    Callback = function(value)
+        if auto_save == value then return; end;
+        auto_save = value;
+        run_action(function() store(auto_path, value and "on" or "off"); end);
+    end,
+});
+local function flush()
+    if not auto_save then return; end;
+    if active and isfile(config_path(active)) and snapshot(false) ~= last_saved then save_profile(active); end;
+    if snapshot(true) ~= last_ui then save_ui(); end;
+end;
+
+
 
 config_button(configs, "Refresh List", function(name)
     refresh(name);
@@ -400,6 +540,7 @@ local run_service = game:GetService("RunService");
 local movement = create_section(tabs.player, "Flight", "Right");
 local options = {};
 local function control(section, key, title, default, limits, hint)
+    rules[key] = { default = default, limits = limits };
     options[key] = default;
     local info = {
         Text = title, Default = default, Flag = key, Subtext = hint,
@@ -507,10 +648,19 @@ local function step(dt)
     elapsed += dt;
     if elapsed >= .2 then elapsed = 0; update_highlights(root); end;
 end;
-local connection = run_service.Heartbeat:Connect(step);
+local timer = 0;
+local connection = run_service.Heartbeat:Connect(function(dt)
+    step(dt);
+    timer += dt;
+    if timer >= 5 then
+        timer = 0;
+        if auto_save and not busy then run_action(flush); end;
+    end;
+end);
 local original_exit = window.Exit;
 function window:Exit()
     connection:Disconnect();
+    run_action(flush);
     land();
     update_highlights(nil);
     for key, old in pairs(saved) do override(key, nil, old.property, nil); end;
@@ -518,6 +668,13 @@ function window:Exit()
 end;
 
 window:CreateTools(theme, tabs.config);
+run_action(function()
+    if isfile(ui_path) then load_ui(http_service:JSONDecode(readfile(ui_path))); end;
+    if isfile(auto_path) and readfile(auto_path) == "on" then
+        auto_save = true;
+        auto_toggle:SetValue(true);
+    end;
+end);
 run_action(function()
     local name = get_autoload();
     refresh(name);
@@ -530,3 +687,20 @@ run_action(function()
     return load_config(name);
 end);
 window:Show();
+if revision then
+    pcall(function()
+        local marker = folder .. "/last_build.txt";
+        if isfile(marker) and readfile(marker) == revision then return; end;
+        local message = notes;
+        if not message then
+            local url = "https://api.github.com/repos/sodawas/Buried/commits/" .. revision;
+            local ok, info = pcall(function() return http_service:JSONDecode(game:HttpGet(url)); end);
+            if ok and info.commit then message = info.commit.message; end;
+        end;
+        if type(message) == "string" then
+            library:Notify(message:sub(1, 200), 8, "What's new · " .. build_id);
+            ensure_folder();
+            writefile(marker, revision);
+        end;
+    end);
+end;
