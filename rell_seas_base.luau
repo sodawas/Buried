@@ -345,6 +345,7 @@ create_button(menu, "Exit Menu", function()
     window:Exit();
 end);
 
+window:CreateTools(theme);
 run_action(function()
     local name = get_autoload();
     refresh(name);

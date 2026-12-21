@@ -1,6 +1,6 @@
 # Buried · Handbuch
 
-[Start](#schnellstart) · [Fenster](#fenster) · [Elemente](#elemente) · [Profile](#profile) · [Fehlersuche](#fehlersuche)
+[Start](#schnellstart) · [Fenster](#fenster) · [Elemente](#elemente) · [Tools](#tools) · [Profile](#profile) · [Fehlersuche](#fehlersuche)
 
 ## Schnellstart
 
@@ -185,6 +185,44 @@ popup:CreateButton({
 });
 test:AssignSub(popup);
 ~~~
+
+## Tools
+
+Die [Galerie](example.luau) und die [Base](rell_seas_base.luau) enthalten bereits den Tab **Tools**. Bei deutscher Sprache heißt er **Werkzeuge**. Für ein eigenes Fenster legst du erst die normalen Elemente an und rufst anschließend vor dem Laden eines Profils und vor `window:Show()` diese Zeile auf.
+
+~~~lua
+window:CreateTools();
+~~~
+
+Wenn du bereits ein Theme-Dropdown mit allen Einträgen aus `library.Themes` hast, übergib es als Argument wie in `window:CreateTools(theme)`. So zeigt das Dropdown beim Bearbeiten der Farben automatisch Custom an. Ein erneuter Aufruf gibt denselben Tab zurück.
+
+### Favoriten
+
+Klicke mit der rechten Maustaste auf eine Zeile, um sie anzuheften oder zu entfernen. **Schnellzugriff** springt zum Tab und markiert die Zeile kurz. **Favoriten bearbeiten** bietet eine durchsuchbare Mehrfachauswahl. Nutze sie auf Touchscreens und bei Elementen, deren Rechtsklick bereits ein Kontextmenü öffnet. Die Liste enthält Elemente außerhalb des Werkzeuge-Tabs. Gespeicherte Einträge verwenden den ursprünglichen Tabnamen und die Beschriftung. Nach einer Umbenennung musst du den Eintrag eventuell erneut anheften.
+
+### Tastenbelegung
+
+Die Liste zeigt die registrierten Keybinds. Klicke auf eine Zeile und drücke die neue Taste. Esc oder Backspace behält die bisherige Belegung. Ein ! kennzeichnet mehrfach verwendete Tasten. Weise einer der Aktionen eine andere Taste zu, wenn nur eine davon reagieren soll. Für die Speicherung braucht jeder Keybind sein eigenes Flag.
+
+### Design-Editor
+
+Wähle die Farbe für Akzent, Hintergrund, Karten, Text oder Icons. Änderungen aktivieren die Palette Custom und erscheinen direkt am Fenster. Die übrigen Farben stammen aus Default. Ein Wechsel zu einem anderen Theme lässt die eigene Palette für später erhalten. **Farben zurücksetzen** stellt die fünf Ausgangsfarben wieder her. Die Winterdekoration bleibt unabhängig davon.
+
+### Hinweise und Leistungsmodus
+
+Nach etwa einer halben Sekunde über einem Element erscheint dessen Tooltip. Ohne eigenen Text nutzt Buried den Untertitel oder die Beschriftung. Ergänze zum Beispiel einen Button mit einem eigenen Hinweis.
+
+~~~lua
+left:CreateButton({
+    Text = "Testmeldung",
+    Tooltip = "Zeigt drei Sekunden lang eine Nachricht.",
+    Callback = function() library:Notify("Bereit", 3, "Buried"); end,
+});
+~~~
+
+Der Leistungsmodus pausiert die Schneeflocken und reduziert Übergänge bei Suche, Hinweisen und Farbwechseln. Die statische Weihnachtsdekoration bleibt sichtbar. Wenn du bereits das Intro überspringen willst, setze `PerformanceMode = true` direkt in CreateWindow. Das Profil lädt erst nach der Fenstererstellung. `Tooltips = false` schaltet Hinweise von Anfang an aus.
+
+Speichere in der Base das ausgewählte Profil nach den Änderungen. Die Galerie zeigt die Funktionen ohne eigene Profilverwaltung. Die Tools belegen die Flags `buried_favorites`, `buried_tips`, `buried_performance` und `buried_color_*`. Verwende für eigene Elemente andere Namen.
 
 ## Profile
 

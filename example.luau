@@ -55,6 +55,7 @@ basic:CreateToggle({
 
 basic:CreateSlider({
     Text = "Volume",
+    Tooltip = "Adjust the volume in the live preview.",
     Limits = { 0, 100 },
     Increment = 1,
     Default = 50,
@@ -113,7 +114,7 @@ choices:CreateDropdown({
 local themes = {};
 for name in pairs(library.Themes) do table.insert(themes, name); end;
 table.sort(themes);
-palette:CreateDropdown({
+local theme = palette:CreateDropdown({
     Text = "Theme",
     Choices = themes,
     Default = library.Theme,
@@ -162,4 +163,5 @@ extras:CreateSegments({
         amount:SetValue(presets[value]);
     end,
 });
+window:CreateTools(theme);
 window:Show();
