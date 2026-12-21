@@ -1,0 +1,119 @@
+local setup = {};
+local services = {};
+local input = {};
+local files = {};
+local maid = {};
+
+function setup:Basics()
+    if not services.mouse then
+        services.mouse = game:GetService("Players").LocalPlayer:GetMouse();
+        services.input = game:GetService("UserInputService");
+        services.tween = game:GetService("TweenService");
+        services.run = game:GetService("RunService");
+        services.gui = game:GetService("CoreGui");
+        services.http = game:GetService("HttpService");
+    end;
+    return services;
+end;
+
+function setup:InputRecorder()
+    self:Basics();
+    return input;
+end;
+
+local function matches(keys, name)
+    if type(keys) == "string" then
+        return keys:lower() == name:lower();
+    end;
+    for _, key in ipairs(keys) do
+        if key:lower() == name:lower() then return true; end;
+    end;
+    return false;
+end;
+
+function input:Record(on_up, options)
+    local signal = on_up and services.input.InputEnded or services.input.InputBegan;
+    local cancel_keys = options.CancelKeys or { "Escape", "Backspace" };
+    local connection;
+    connection = signal:Connect(function(event, processed)
+        if processed and not options.IgnoreProc then return; end;
+        local name = event.KeyCode.Name;
+        if name == "Unknown" then
+            if options.Type == "KeyCode" then return; end;
+            name = event.UserInputType.Name;
+        end;
+        if matches(cancel_keys, name) then
+            connection:Disconnect();
+            options.Callback();
+            return;
+        end;
+        if options.Inputs and not matches(options.Inputs, name) then return; end;
+        if options.Break then connection:Disconnect(); end;
+        options.Callback(name);
+    end);
+    return connection;
+end;
+
+function input:Bind(keys, callback, on_up, ignore_proc)
+    if not keys or not callback then return; end;
+    return self:Record(on_up, {
+        Inputs = keys,
+        Callback = callback,
+        IgnoreProc = ignore_proc,
+        CancelKeys = {},
+    });
+end;
+
+function setup:File()
+    return files;
+end;
+
+local function normalize(path)
+    return (path:gsub("\\", "/"):gsub("^/+", ""));
+end;
+
+function files:CreateFolder(path)
+    local folder = normalize(path);
+    if not isfolder(folder) then makefolder(folder); end;
+end;
+
+function files:Read(path)
+    local file = normalize(path);
+    if isfile(file) then return readfile(file); end;
+    if isfolder(file) then return listfiles(file); end;
+end;
+
+function files:Write(path, data)
+    writefile(normalize(path), data);
+end;
+
+function setup:Maid()
+    return maid;
+end;
+
+function maid.new()
+    local tasks = {};
+    local cleaner = { Tasks = tasks };
+    function cleaner:GiveTask(item)
+        table.insert(tasks, item);
+        return item;
+    end;
+    function cleaner:DoCleaning()
+        for i = #tasks, 1, -1 do
+            local item = table.remove(tasks);
+            local ok, err = pcall(function()
+                if typeof(item) == "RBXScriptConnection" then
+                    item:Disconnect();
+                elseif typeof(item) == "Instance" then
+                    item:Destroy();
+                elseif type(item) == "function" then
+                    item();
+                end;
+            end);
+            if not ok then warn(err); end;
+        end;
+    end;
+    return cleaner;
+end;
+
+return setup;

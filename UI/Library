@@ -1,8 +1,14 @@
-local repo = "https://raw.githubusercontent.com/sodawas/Tuah/refs/heads/main/UI/";
+local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/UI/";
 local Setup = loadstring(game:HttpGet(repo .. "Manager"))();
 local InputService = Setup:InputRecorder();
 local FileService = Setup:File();
-Setup:Basics();
+local services = Setup:Basics();
+local Mouse = services.mouse;
+local UserInputService = services.input;
+local TweenService = services.tween;
+local RunService = services.run;
+local CoreGui = services.gui;
+local HttpService = services.http;
 
 local RGB = Color3.fromRGB;
 local Library = {
