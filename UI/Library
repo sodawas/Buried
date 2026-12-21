@@ -3780,9 +3780,9 @@ function Library:CreateWindow(WINFO)
         return Tab;
     end;
 
-    function Window:CreateTools(theme_picker)
+    function Window:CreateTools(theme_picker, target_tab)
         if self.Tools then return self.Tools; end;
-        local tools = self:CreateTab({ Title = "Tools" });
+        local tools = target_tab or self:CreateTab({ Title = "Tools" });
         self.Tools = tools;
         local favorites = tools:CreateSection({ Title = "Favorites", Side = "Left" });
         local keys = tools:CreateSection({ Title = "Keybinds", Side = "Left" });
@@ -3878,7 +3878,7 @@ function Library:CreateWindow(WINFO)
         end;
         local function register(entry)
             local info, row = entry.info, entry.row;
-            if entry.section.Tab == tools then
+            if entry.section == favorites or entry.section == keys or entry.section == settings or entry.section == colors then
                 if info.Tooltip or info.Subtext and info.Subtext ~= "" then attach_hint(row, info); end;
                 return;
             end;
