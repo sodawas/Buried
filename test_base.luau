@@ -9,7 +9,8 @@ local function get_revision()
     end);
     if ok and type(sha) == "string" and #sha == 40 and sha:match("^%x+$") then return sha; end;
 end;
-local revision = get_revision();
+local revision = ...;
+if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = get_revision(); end;
 local build_id = revision and revision:sub(1, 8) or "Unavailable";
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. (revision or "main") .. "/UI/";
 local library = loadstring(game:HttpGet(repo .. "Library"))(revision);
@@ -70,7 +71,7 @@ local window = library:CreateWindow({
 });
 
 local tabs = {};
-for index, title in ipairs({ "Main", "Player", "Visuals", "Misc", "Account", "Config" }) do
+for index, title in ipairs({ "Main", "Player", "Visuals", "Misc", "Config", "Account" }) do
     tabs[string.lower(title)] = window:CreateTab({ Title = title });
 end;
 
@@ -158,7 +159,6 @@ create_button(profiles, "Manage profiles", function() tabs.config.Focus(); end);
 for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
     create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
 end;
-create_button(shortcuts, "Tools", function() window.Tools.Focus(); end);
 local session = create_section(tabs.main, "Session", "Right");
 detail(session, "Edition", christmas and "Test Base  ·  Winter" or "Test Base");
 create_button(session, "Search controls   ·   Ctrl + F", function() window:OpenSearch(); end);
@@ -394,7 +394,130 @@ create_button(menu, "Exit Menu", function()
     window:Exit();
 end);
 
-window:CreateTools(theme);
+local players = game:GetService("Players");
+local input = game:GetService("UserInputService");
+local run_service = game:GetService("RunService");
+local movement = create_section(tabs.player, "Flight", "Right");
+local options = {};
+local function control(section, key, title, default, limits, hint)
+    options[key] = default;
+    local info = {
+        Text = title, Default = default, Flag = key, Subtext = hint,
+        Callback = function(value) options[key] = value; end,
+    };
+    if limits then
+        info.Limits = limits;
+        info.Increment = 1;
+        return section:CreateSlider(info);
+    end;
+    return section:CreateToggle(info);
+end;
+local speed = control(player, "custom_speed", "WalkSpeed", false);
+control(player, "walk_speed", "Walking speed", 24, { 1, 100 });
+local flight = control(movement, "flight", "Fly", false, nil, "WASD to move, Space to rise, Left Ctrl to descend.");
+control(movement, "flight_speed", "Flight speed", 40, { 5, 150 });
+local esp = control(visuals, "player_esp", "Player ESP", false);
+control(visuals, "team_filter", "Hide teammates", false);
+control(visuals, "esp_range", "Range (studs)", 500, { 50, 3000 });
+local zoom = control(misc, "custom_fov", "Custom field of view", false);
+control(misc, "field_of_view", "Field of view", 80, { 40, 110 });
+local shadows = control(misc, "disable_shadows", "Disable shadows", false);
+create_button(misc, "Disable all features", function()
+    for _, item in ipairs({ speed, flight, esp, zoom, shadows }) do item:SetValue(false); end;
+end);
+
+local saved, highlights = {}, {};
+local function override(key, object, property, value)
+    local old = saved[key];
+    if old and (old.object ~= object or value == nil) then
+        if old.object[property] == old.last then old.object[property] = old.value; end;
+        saved[key] = nil;
+        old = nil;
+    end;
+    if object and value ~= nil then
+        if not old then
+            saved[key] = { object = object, property = property, value = object[property], last = value };
+        else
+            old.last = value;
+        end;
+        if object[property] ~= value then object[property] = value; end;
+    end;
+end;
+local function update_highlights(origin)
+    local visible = {};
+    if origin and options.player_esp then
+        for _, other in ipairs(players:GetPlayers()) do
+            local model = other.Character;
+            local target = model and model:FindFirstChild("HumanoidRootPart");
+            local teammate = client.Team and not client.Neutral and not other.Neutral and other.Team == client.Team;
+            if other ~= client and target and not (options.team_filter and teammate)
+                and (target.Position - origin.Position).Magnitude <= options.esp_range then
+                visible[model] = true;
+                if not highlights[model] then
+                    highlights[model] = make("Highlight", model, {
+                        Adornee = model, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+                        FillColor = rgb(147, 112, 255), FillTransparency = .78, OutlineColor = white,
+                    });
+                end;
+            end;
+        end;
+    end;
+    for model, mark in pairs(highlights) do
+        if not visible[model] then mark:Destroy(); highlights[model] = nil; end;
+    end;
+end;
+local function axis(a, b)
+    return (input:IsKeyDown(Enum.KeyCode[a]) and 1 or 0) - (input:IsKeyDown(Enum.KeyCode[b]) and 1 or 0);
+end;
+local lighting = game:GetService("Lighting");
+local flying_root, velocity, attachment;
+local function land()
+    if velocity then velocity:Destroy(); attachment:Destroy(); end;
+    velocity, attachment, flying_root = nil, nil, nil;
+end;
+local elapsed = 0;
+local function step(dt)
+    local character = client.Character;
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid");
+    local root = humanoid and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart") or nil;
+    local camera = workspace.CurrentCamera;
+    override("speed", humanoid, "WalkSpeed", options.custom_speed and options.walk_speed or nil);
+    override("camera", camera, "FieldOfView", options.custom_fov and options.field_of_view or nil);
+    local shadow_value;
+    if options.disable_shadows then shadow_value = false; end;
+    override("lighting", lighting, "GlobalShadows", shadow_value);
+    local active = root and camera and options.flight and not humanoid.Sit;
+    if flying_root and (not active or flying_root ~= root) then land(); end;
+    if active then
+        if not velocity then
+            flying_root = root;
+            attachment = make("Attachment", root, {});
+            velocity = make("LinearVelocity", root, {
+                Attachment0 = attachment, RelativeTo = Enum.ActuatorRelativeTo.World,
+                ForceLimitsEnabled = false, VectorVelocity = Vector3.zero,
+            });
+        end;
+        local direction = Vector3.zero;
+        if not input:GetFocusedTextBox() then
+            direction = camera.CFrame.LookVector * axis("W", "S") + camera.CFrame.RightVector * axis("D", "A")
+                + Vector3.yAxis * axis("Space", "LeftControl");
+        end;
+        velocity.VectorVelocity = direction * (options.flight_speed / math.max(1, direction.Magnitude));
+    end;
+    elapsed += dt;
+    if elapsed >= .2 then elapsed = 0; update_highlights(root); end;
+end;
+local connection = run_service.Heartbeat:Connect(step);
+local original_exit = window.Exit;
+function window:Exit()
+    connection:Disconnect();
+    land();
+    update_highlights(nil);
+    for key, old in pairs(saved) do override(key, nil, old.property, nil); end;
+    original_exit(self);
+end;
+
+window:CreateTools(theme, tabs.config);
 run_action(function()
     local name = get_autoload();
     refresh(name);
