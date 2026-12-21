@@ -866,6 +866,87 @@ function SubFunctions:CreateStepper(info)
     end);
 end;
 
+function SubFunctions:CreateStatCard(info)
+    local row = ui_row(self, info.Text, 62);
+    ui_text(row, info.Text, 4, 1, -130, 20, 14, "Subtext");
+    local number = ui_text(row, "—", 4, 21, -126, 35, 23);
+    local samples, bars = {}, {};
+    for i = 1, 24 do
+        bars[i] = Library.Create("Frame", {
+            Parent = row, BorderSizePixel = 0, Visible = false, ZIndex = row.ZIndex + 1,
+            AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(1, -126 + i * 5, 0, 51),
+        }, { BackgroundColor3 = "Highlight" });
+    end;
+    local card = {};
+    function card:SetValue(value)
+        number.Text = tostring(value) .. (info.Suffix or "");
+        if #samples == #bars then table.remove(samples, 1); end;
+        table.insert(samples, value);
+        local peak = math.max(1, table.unpack(samples));
+        for i, sample in ipairs(samples) do
+            local bar = bars[#bars - #samples + i];
+            bar.Visible = true;
+            bar.Size = UDim2.fromOffset(3, math.max(2, math.round(40 * sample / peak)));
+        end;
+    end;
+    return card;
+end;
+
+function SubFunctions:CreateSavedProfiles(info)
+    local row = ui_row(self, info.Text, 176);
+    local list, page, descending = {}, 1, false;
+    local order = ui_button(row, "Name ↑", UDim2.fromOffset(0,0), UDim2.fromOffset(84,26));
+    ui_text(row,"Theme",100,0,-160,26,14,"Subtext");
+    local slots = {};
+    for i = 1, 3 do
+        local y = 31 + (i-1)*37;
+        local slot = {
+            name = ui_text(row,"",2,y,-172,32,14),
+            theme = ui_text(row,"",100,y,-163,32,14,"Subtext"),
+            action = ui_button(row,"Load",UDim2.new(1,-60,0,y),UDim2.fromOffset(60,31)),
+        };
+        slot.action.Activated:Connect(function()
+            if slot.data and not slot.data.active then info.Callback(slot.data.name); end;
+        end);
+        slots[i] = slot;
+    end;
+    local back = ui_button(row,"‹",UDim2.fromOffset(0,146),UDim2.fromOffset(35,28));
+    local next_page = ui_button(row,"›",UDim2.new(1,-35,0,146),UDim2.fromOffset(35,28));
+    local count = ui_text(row,"",38,146,-76,28,14,"Subtext");
+    count.TextXAlignment = Enum.TextXAlignment.Center;
+    local function draw()
+        local pages = math.max(1, math.ceil(#list/3));
+        page = math.clamp(page,1,pages);
+        count.Text = #list == 0 and "No saved profiles" or ("Page " .. page .. " / " .. pages);
+        back.Visible = page > 1;
+        next_page.Visible = page < pages;
+        order.Text = descending and "Name ↓" or "Name ↑";
+        for i, slot in ipairs(slots) do
+            local index = (page-1)*3+i;
+            local data = list[descending and #list-index+1 or index];
+            slot.data = data;
+            slot.name.Text = data and data.name or "";
+            slot.theme.Text = data and data.theme or "";
+            slot.action.Visible = data ~= nil;
+            slot.action.Text = data and data.active and "Active" or "Load";
+            Library:Register(slot.action,{ TextColor3 = data and data.active and "Highlight" or "Text" });
+        end;
+    end;
+    back.Activated:Connect(function() page -= 1; draw(); end);
+    next_page.Activated:Connect(function() page += 1; draw(); end);
+    order.Activated:Connect(function() descending = not descending; page = 1; draw(); end);
+    local widget = {};
+    function widget:SetRows(rows)
+        list = table.clone(rows);
+        table.sort(list,function(a,b) return a.name:lower()<b.name:lower(); end);
+        draw();
+    end;
+    draw();
+    return widget;
+end;
+
+
+
 function SubFunctions:CreateProgress(info)
     local row = ui_row(self, info.Text, 38);
     ui_text(row, info.Text, 0, 0, -48, 20, 13);

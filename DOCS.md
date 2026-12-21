@@ -235,7 +235,7 @@ Open the Config tab in the test base.
 6. Select a saved profile, enter a new name and choose Duplicate Config to copy its saved values.
 7. Export JSON copies saved features. Paste JSON under Transfer, enter a new name and press Import JSON. Load the imported profile to activate it.
 8. Save UI settings stores the theme, custom colors, menu key, favorites and preferences in Buried/TestBase/interface.dat. It loads on startup independently of profiles. Reset Menu restores Default and RightShift.
-9. Auto-save is off initially. When enabled it checks for changes every five seconds and at menu exit. Create, Save and Load set the active profile. Selecting another name alone keeps the active profile unchanged. Previous file contents are kept in .bak files.
+9. Auto-save is always enabled. Every second and on exit, changed UI settings and feature values are saved separately. Without an active profile, session.dat stores the unnamed session and restores it when Autoload is off. Create, Save and Load set the active profile. Selecting a name alone does not switch profiles. Saved profiles sorts by name and displays three entries per page. Theme is the palette at the last save. Loading features leaves the shared UI theme unchanged. Main shows up to 24 one-second FPS samples while visible.
 
 Loader
 Use the following code with Latest, Stable or a full commit ID. Latest resolves main. Stable uses a fixed revision. Network requests retry up to three times. The first launch after a build change shows the commit message if available. The initial loader download requires GitHub access.

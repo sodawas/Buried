@@ -83,6 +83,7 @@ local general = create_section(tabs.main, "General", "Left");
 local player = create_section(tabs.player, "Character", "Left");
 local visuals = create_section(tabs.visuals, "Display", "Left");
 local misc = create_section(tabs.misc, "General", "Left");
+local saved_section = create_section(tabs.config, "Saved profiles", "Left");
 local configs = create_section(tabs.config, "Configs", "Left");
 local appearance = create_section(tabs.config, "Appearance", "Right");
 local menu = create_section(tabs.config, "Menu", "Right");
@@ -160,7 +161,7 @@ for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
     create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
 end;
 local session = create_section(tabs.main, "Session", "Right");
-detail(session, "Edition", christmas and "Test Base  ·  Winter" or "Test Base");
+local fps_card = session:CreateStatCard({ Text = "Frame rate", Suffix = " FPS" });
 create_button(session, "Search controls   ·   Ctrl + F", function() window:OpenSearch(); end);
 create_button(session, "Minimize", function() window:Minimize(true); end);
 
@@ -205,11 +206,28 @@ local function list_configs()
     return names;
 end;
 
+local active, last_saved, last_ui, flush, load_row;
+local ready = false;
+local saved_table = saved_section:CreateSavedProfiles({
+    Text = "Saved profiles", Callback = function(name) load_row(name); end,
+});
+local rows = {};
+local function rebuild(names)
+    table.clear(rows);
+    for _, name in ipairs(names) do
+        local ok, data = pcall(function() return http_service:JSONDecode(readfile(config_path(name))); end);
+        local theme_name = ok and type(data) == "table" and (data.saved_theme or data.menu_theme);
+        if theme_name == "Christmas" then theme_name = "Christmas 2026"; end;
+        table.insert(rows, { name = name, active = name == active, theme = type(theme_name) == "string" and theme_name or "—" });
+    end;
+    saved_table:SetRows(rows);
+end;
 local profile_count = 0;
 
 local function refresh(name)
     local names = list_configs();
     profile_count = #names;
+    rebuild(names);
     update_summary(profile_count, isfile(autoload_path) and readfile(autoload_path) or "");
     profile:SetOptions(names);
     if name and table.find(names, name) then
@@ -231,14 +249,18 @@ local function set_autoload(name)
     status:ChangeText(name and ("Autoload: " .. name) or "Autoload off");
 end;
 
-local active, last_saved, last_ui;
-local auto_save = false;
+local session_path = folder .. "/session.dat";
 local rules = {};
 local ui_path = folder .. "/interface.dat";
-local auto_path = folder .. "/autosave.txt";
+configs:CreateLabel({ Text = "Auto-save on  ·  1 second" });
 local active_label = configs:CreateLabel({ Text = "Active: none" });
-local function activate(name)
+local function activate(name, written)
     active = name;
+    for _, row in ipairs(rows) do
+        row.active = row.name == active;
+        if row.active and written then row.theme = library.Theme; end;
+    end;
+    saved_table:SetRows(rows);
     active_label:ChangeText("Active: " .. (name or "none"));
 end;
 local function ensure_folder()
@@ -264,7 +286,7 @@ local function snapshot(interface)
             data[key] = value;
         end;
     end;
-    if interface then data.menu_key = data.menu_key or "RightShift"; end;
+    if interface then data.menu_key = data.menu_key or "RightShift"; else data.saved_theme = library.Theme; end;
     return http_service:JSONEncode(data);
 end;
 local function parse_profile(raw)
@@ -303,13 +325,15 @@ local function load_ui(data)
     last_ui = snapshot(true);
     return true;
 end;
-local function save_profile(name)
-    local raw = snapshot(false);
+local function save_profile(name, raw)
+    if not raw and active and active ~= name then flush(); end;
+    raw = raw or snapshot(false);
     store(config_path(name), raw);
     last_saved = raw;
-    activate(name);
+    activate(name, true);
 end;
 local function load_config(name)
+    if ready and active ~= name then flush(); end;
     local raw = readfile(config_path(name));
     local data = parse_profile(raw);
     if not data then return "Invalid config: " .. name; end;
@@ -322,18 +346,30 @@ end;
 
 
 
+local next_warning = 0;
 local function run_action(action)
     if busy then return; end;
     busy = true;
     local ok, message = pcall(action);
     busy = false;
     if not ok then
+        if action == flush and os.clock() < next_warning then return; end;
+        next_warning = os.clock() + 30;
         warn(message);
         message = "Config operation failed. Check file access.";
     end;
     if message then
         library:Notify(message, 3, "Configs");
     end;
+end;
+
+load_row = function(name)
+    run_action(function()
+        if not valid_name(name) or not isfile(config_path(name)) then refresh(active); return "Profile unavailable."; end;
+        local message = load_config(name);
+        if active == name then profile:SetValue(name); end;
+        return message;
+    end);
 end;
 
 local function config_button(section, text, action, needs_selection, needs_name)
@@ -418,7 +454,7 @@ local function confirm_delete(name)
         if not isfile(config_path(name)) then return "Profile no longer exists."; end;
         if get_autoload() == name then set_autoload(nil); end;
         delfile(config_path(name));
-        if active == name then activate(nil); end;
+        if active == name then activate(nil); last_saved = nil; end;
         refresh(active);
         return "Deleted " .. name .. ".";
     end);
@@ -459,21 +495,20 @@ config_button(appearance, "Load UI settings", function()
     if not load_ui(http_service:JSONDecode(readfile(ui_path))) then return "Invalid interface."; end;
     return "Interface loaded.";
 end);
-local auto_toggle = configs:CreateToggle({
-    Text = "Auto-save", Default = false, Subtext = "Save UI and active profile changes every 5 seconds.",
-    Callback = function(value)
-        if auto_save == value then return; end;
-        auto_save = value;
-        run_action(function() store(auto_path, value and "on" or "off"); end);
-    end,
-});
-local function flush()
-    if not auto_save then return; end;
-    if active and isfile(config_path(active)) and snapshot(false) ~= last_saved then save_profile(active); end;
-    if snapshot(true) ~= last_ui then save_ui(); end;
+flush = function()
+    local raw = snapshot(false);
+    if raw ~= last_saved then
+        if active and isfile(config_path(active)) then
+            save_profile(active, raw);
+        else
+            if active then activate(nil); end;
+            store(session_path, raw);
+            last_saved = raw;
+        end;
+    end;
+    local ui = snapshot(true);
+    if ui ~= last_ui then store(ui_path, ui); last_ui = ui; end;
 end;
-
-
 
 config_button(configs, "Refresh List", function(name)
     refresh(name);
@@ -650,18 +685,32 @@ local function step(dt)
     elapsed += dt;
     if elapsed >= .2 then elapsed = 0; update_highlights(root); end;
 end;
-local timer = 0;
-local connection = run_service.Heartbeat:Connect(function(dt)
-    step(dt);
+local timer, frames, frame_time = 0, 0, 0;
+local function autosave_tick(dt)
     timer += dt;
-    if timer >= 5 then
-        timer = 0;
-        if auto_save and not busy then run_action(flush); end;
+    if ready and timer >= 1 and not busy then
+        timer %= 1;
+        run_action(flush);
+    end;
+end;
+local connection = run_service.Heartbeat:Connect(function(dt)
+    autosave_tick(dt);
+    step(dt);
+end);
+local fps_connection = run_service.RenderStepped:Connect(function(dt)
+    frames += 1;
+    frame_time += dt;
+    if frame_time >= 1 then
+        if library.ScreenUI.Enabled and tabs.main.Focused and window.Root.Visible then
+            fps_card:SetValue(math.round(frames/frame_time));
+        end;
+        frames, frame_time = 0, 0;
     end;
 end);
 local original_exit = window.Exit;
 function window:Exit()
     connection:Disconnect();
+    fps_connection:Disconnect();
     run_action(flush);
     land();
     update_highlights(nil);
@@ -672,15 +721,20 @@ end;
 window:CreateTools(theme, tabs.config);
 run_action(function()
     if isfile(ui_path) then load_ui(http_service:JSONDecode(readfile(ui_path))); end;
-    if isfile(auto_path) and readfile(auto_path) == "on" then
-        auto_save = true;
-        auto_toggle:SetValue(true);
-    end;
 end);
 run_action(function()
     local name = get_autoload();
     refresh(name);
-    if name == "" then return; end;
+    if name == "" then
+        if isfile(session_path) then
+            local data = parse_profile(readfile(session_path));
+            if data then
+                for key, value in pairs(data) do library.Created.Flags[key]:Load(value); end;
+                last_saved = snapshot(false);
+            end;
+        end;
+        return;
+    end;
     if not profile.Value then
         set_autoload(nil);
         return "Autoload config missing. Autoload disabled.";
@@ -688,6 +742,7 @@ run_action(function()
     status:ChangeText("Autoload: " .. name);
     return load_config(name);
 end);
+ready = true;
 window:Show();
 if revision then
     pcall(function()
