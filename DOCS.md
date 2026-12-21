@@ -54,7 +54,7 @@ window:Show();
 | Language | English is the default. Use `Language = "en"` at startup or `window:SetLanguage("en")` while running. The language icon switches between English and German. |
 | Translations | Optional table mapping English source strings to their German equivalents. Unrecognized text stays unchanged. |
 | Christmas | Enabled by default. Set it to false when creating the window to remove winter decorations. Use Snow = false to keep the trim without falling snow. |
-| Theme | Default is the starting palette. Crystal and Christmas are independent color choices. |
+| Theme | Default is the starting palette. Crystal and Christmas 2026 are independent color choices. |
 | StartupAnimation | Set to true to play the intro before the window appears. |
 | Size | Vector2 in pixels. The library defaults to 860 × 580. The test base requests 860 × 580. The layout fits smaller screens automatically. |
 | Transparency | 0 is opaque and 1 is transparent. Try `window:SetTransparency(.25)`. |
@@ -219,7 +219,7 @@ left:CreateButton({
 });
 ~~~
 
-Performance mode pauses snow and reduces motion in search, tooltips and color transitions. Static decorations stay visible. Set PerformanceMode = true in CreateWindow to skip the intro too. Autoload runs after window creation. Set Tooltips = false to disable hints at startup.
+Performance mode disconnects snow updates and skips decorative layers and most tweens. With getfpscap and setfpscap it raises a lower positive client cap to 2000. Disable the mode or exit the menu to restore the previous limit. Hiding the window keeps the setting active. Set PerformanceMode = true in CreateWindow to skip the intro too. Autoload runs after window creation. Set Tooltips = false to disable hints at startup.
 
 Save the selected profile in the test base after making changes. The gallery has no profile manager. Reserve buried_favorites, buried_tips, buried_performance and flags beginning with buried_color_ for Tools.
 

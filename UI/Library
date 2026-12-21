@@ -282,6 +282,15 @@ local Library = {
 local style_element;
 local closed = false;
 local connections = {};
+local function motion(obj, info, props)
+    if Library.reduced_motion then
+        for key, value in pairs(props) do obj[key] = value; end;
+        return;
+    end;
+    local tween = TweenService:Create(obj, info, props);
+    tween:Play();
+    return tween;
+end;
 local listen, bind, track;
 do
 
@@ -418,6 +427,8 @@ setmetatable(Library, {
     __newindex = function(self, key, value)
         if key ~= "Theme" then
             rawset(self, key, value);
+        elseif value == "Christmas" then
+            self.Theme = "Christmas 2026";
         elseif self.Themes[value] then
             active_theme = value;
             self:RefreshTheme(value == "Custom");
@@ -641,7 +652,7 @@ local german = {
     ["Theme editor"] = "Design-Editor", ["Performance mode"] = "Leistungsmodus", ["Quick access"] = "Schnellzugriff",
     ["Edit favorites"] = "Favoriten bearbeiten", ["Right-click a control to pin it."] = "Rechtsklick zum Anheften.",
     ["Select a favorite to jump to it."] = "Wähle ein Ziel zum Öffnen.", ["Reset colors"] = "Farben zurücksetzen",
-    ["Pause snow and reduce motion."] = "Schnee pausieren und Animationen reduzieren.",
+    ["Disable visual effects and raise the FPS cap when supported."] = "Schnee pausieren und Animationen reduzieren.",
     ["Click to rebind. A ! marks a duplicate key."] = "Klicken zum Ändern. ! zeigt doppelte Tasten.",
     Panels = "Karten", Highlight = "Akzent", Background = "Hintergrund",
     ["Show a message when testing the button or F6."] = "Zeigt beim Testen per Taste F6 oder Schaltfläche eine Meldung an.",
@@ -779,10 +790,10 @@ local function ui_button(parent, title, pos, size, key)
     }, { FontFace = "Font", TextColor3 = "Text", BackgroundColor3 = key or "Tone" });
     Library:ApplyCorner(button, 7);
     button.MouseEnter:Connect(function()
-        TweenService:Create(button, TweenInfo.new(.12), { BackgroundTransparency = .24 }):Play();
+        motion(button, TweenInfo.new(.12), { BackgroundTransparency = .24 });
     end);
     button.MouseLeave:Connect(function()
-        TweenService:Create(button, TweenInfo.new(.12), { BackgroundTransparency = 0 }):Play();
+        motion(button, TweenInfo.new(.12), { BackgroundTransparency = 0 });
     end);
     return button;
 end;
@@ -873,7 +884,7 @@ function SubFunctions:CreateProgress(info)
         return math.clamp(tonumber(value) or 0, 0, 100);
     end, function(value)
         label.Text = math.round(value) .. "%";
-        TweenService:Create(fill, TweenInfo.new(.2), { Size = UDim2.fromScale(value / 100, 1) }):Play();
+        motion(fill, TweenInfo.new(.2), { Size = UDim2.fromScale(value / 100, 1) });
     end);
 end;
 
@@ -945,7 +956,7 @@ function SubFunctions:CreateDropdown(info)
         shield = nil;
         table.clear(options);
         Library:Register(outline, { Color = "Accent1" }, true);
-        TweenService:Create(arrow, TweenInfo.new(.16), { Rotation = 0 }):Play();
+        motion(arrow, TweenInfo.new(.16), { Rotation = 0 });
     end;
     local function open()
         if shield then close(); return; end;
@@ -1017,7 +1028,7 @@ function SubFunctions:CreateDropdown(info)
         end);
         draw(control.Value);
         Library:Register(outline, { Color = "Highlight" }, true);
-        TweenService:Create(arrow, TweenInfo.new(.16), { Rotation = 180 }):Play();
+        motion(arrow, TweenInfo.new(.16), { Rotation = 180 });
     end;
     function control:SetOptions(values, silent)
         close();
@@ -1303,7 +1314,7 @@ local widgets = {
             local Color, Position = (nself.Value and "Highlight") or "Background2",
                 UDim2.new((nself.Value and .55) or .05, 0, .5, 0);
 
-            TweenService:Create(Circle, TweenInfo, { Position = Position }):Play();
+            motion(Circle, TweenInfo, { Position = Position });
             Library:Register(Slider, { BackgroundColor3 = Color }, .18);
             Library:Register(Circle, { BackgroundColor3 = nself.Value and "Background" or "Text" }, .16);
 
@@ -1706,10 +1717,10 @@ local widgets = {
             if last_percent ~= percent then
                 last_percent = percent;
                 if fill_tween then fill_tween:Cancel(); end;
-                fill_tween = TweenService:Create(Slider_Fill, TweenInfo.new(isSliding and .07 or .22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                fill_tween = motion(Slider_Fill, TweenInfo.new(isSliding and .07 or .22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
                     Size = UDim2.fromScale(percent, 1),
                 });
-                fill_tween:Play();
+
             end;
             local Converted = string.format("%." .. tostring(nself.Floats) .. "f", Value);
             ValueBox.Text = (tonumber(Converted) % 1 == 0 and tostring(math.floor(Value))) or Converted;
@@ -2505,6 +2516,7 @@ function Library:Notify(message, duration, title)
         if index then table.remove(notices, index); end;
         timer:Cancel();
         if closed then return; end;
+        if Library.reduced_motion then slot:Destroy(); return; end;
         local leave = TweenService:Create(card, TweenInfo.new(.21, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
             Position = UDim2.new(1, 32, 0, 0),
         });
@@ -2519,9 +2531,9 @@ function Library:Notify(message, duration, title)
     timer.Completed:Once(function(state)
         if state == Enum.PlaybackState.Completed then dismiss(); end;
     end);
-    TweenService:Create(card, TweenInfo.new(.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+    motion(card, TweenInfo.new(.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
         Position = UDim2.fromScale(0, 0),
-    }):Play();
+    });
     timer:Play();
     return { Dismiss = dismiss };
 end;
@@ -2630,10 +2642,7 @@ local function make(class, parent, props)
 end;
 
 local function animate(obj, duration, props)
-    if Library.reduced_motion then duration = 0; end;
-    local tween = tween_service:Create(obj, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props);
-    tween:Play();
-    return tween;
+    return motion(obj, TweenInfo.new(duration, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props);
 end;
 
 local function pane(parent, pos, size, color, alpha, z, radius)
@@ -2777,7 +2786,7 @@ local function add_theme(name, colors)
 end;
 
 add_theme("Crystal", { "12152A", "292D48", "363C60", "666994", "C4B4FF", "988AEE", "B4A0FF", "E2DCFF", "F5F5FF", "BCC2DC", "DDD9FF" });
-add_theme("Christmas", { "230E19", "481C2B", "622638", "A55460", "FFCF85", "FF6074", "FF9A87", "FFF1DB", "FFF6F4", "E8C3C8", "FFE2D8" });
+add_theme("Christmas 2026", { "230E19", "481C2B", "622638", "A55460", "FFCF85", "FF6074", "FF9A87", "FFF1DB", "FFF6F4", "E8C3C8", "FFE2D8" });
 
 style_element = function(class, props, bindings, obj)
     if (class == "TextLabel" or class == "TextButton") and props.Text and props.Text ~= "" and (german[props.Text] or translations[props.Text]) then localize(obj); end;
@@ -2859,11 +2868,31 @@ function Library:CreateWindow(WINFO)
     local MaxSize = offset(width, height);
     local MinSize = offset(width, 50);
     local maid = { GiveTask = function(_, connection) return track(connection); end };
-    Library.Theme = Window.Theme or "Default";
+    Library.Theme = Window.Theme == "Christmas" and "Christmas 2026" or Window.Theme or "Default";
     Window.rows = {};
+    local previous_cap;
+    local function update_cap(enabled)
+        if type(getfpscap) ~= "function" or type(setfpscap) ~= "function" then return; end;
+        if enabled and previous_cap == nil then
+            local ok, cap = pcall(getfpscap);
+            if ok and type(cap) == "number" and cap > 0 and cap < 2000 then
+                local applied, result = pcall(setfpscap, 2000);
+                if applied and result ~= false then previous_cap = cap; end;
+            end;
+        elseif not enabled and previous_cap ~= nil then
+            local ok, current = pcall(getfpscap);
+            if not ok or current == 2000 then
+                local restored, result = pcall(setfpscap, previous_cap);
+                if not restored or result == false then warn("Buried could not restore FPS cap"); return; end;
+            end;
+            previous_cap = nil;
+        end;
+    end;
     function Window:SetPerformanceMode(value)
         self.PerformanceMode = value == true;
         Library.reduced_motion = self.PerformanceMode;
+        update_cap(self.PerformanceMode);
+        if self.effects then self.effects.Visible = not self.PerformanceMode; end;
         if self.set_snow then self.set_snow(not self.PerformanceMode); end;
     end;
     Window:SetPerformanceMode(Window.PerformanceMode);
@@ -3050,30 +3079,30 @@ function Library:CreateWindow(WINFO)
             HoriLine.Visible = false;
 
             DragUI.Size = UDim2.new(1, 0, 1, 0);
-            TweenService:Create(LeftTop, TweenInfo, { Size = UDim2.new(1, 0, 0, MinSize.Y.Offset) }):Play();
-            TweenService:Create(RightTop, TweenInfo, { Size = UDim2.new(1, 0, 0, MinSize.Y.Offset) }):Play();
-            TweenService:Create(Background, TweenInfo, { Size = MinSize }):Play();
+            motion(LeftTop, TweenInfo, { Size = UDim2.new(1, 0, 0, MinSize.Y.Offset) });
+            motion(RightTop, TweenInfo, { Size = UDim2.new(1, 0, 0, MinSize.Y.Offset) });
+            motion(Background, TweenInfo, { Size = MinSize });
         else
             restore_line.Visible = false;
 
             HoriLine.Visible = true;
             DragUI.Size = UDim2.new(1, 0, .11, 0);
-            TweenService:Create(LeftTop, TweenInfo, { Size = UDim2.new(1, 0, 0, 84) }):Play();
-            TweenService:Create(RightTop, TweenInfo, { Size = UDim2.new(1, 0, 0.11, 0) }):Play();
-            local Tween = TweenService:Create(Background, TweenInfo, { Size = MaxSize });
-            Tween:Play();
-            Tween.Completed:Wait();
+            motion(LeftTop, TweenInfo, { Size = UDim2.new(1, 0, 0, 84) });
+            motion(RightTop, TweenInfo, { Size = UDim2.new(1, 0, 0.11, 0) });
+            local tween = motion(Background, TweenInfo, { Size = MaxSize });
+            if tween then tween.Completed:Wait(); end;
 
             LeftBottom.Visible = true;
             RightBottom.Visible = true;
         end;
 
-        task.wait(.1);
+        if not Window.PerformanceMode then task.wait(.1); end;
         MiniDB = false;
     end;
     minimize_button.Activated:Connect(function() Window:Minimize(); end);
 
     function Window:Exit()
+        update_cap(false);
         dismiss_popup();
         if closed then return; end;
         closed = true;
@@ -3126,6 +3155,8 @@ function Library:CreateWindow(WINFO)
     Library.WindowRoot = root;
     local canvas = pane(root, scale(0, 0), scale(1, 1), white, 1, -5);
     canvas.ClipsDescendants = true;
+    Window.effects = canvas;
+    canvas.Visible = not Window.PerformanceMode;
     local sidebar = pane(canvas, offset(3, 3), UDim2.new(.27, -6, 1, -6), white, .951, -4, 15);
     gradient(sidebar, white, rgb(142, 135, 174), 82);
     for i = 0, 6 do
@@ -3213,7 +3244,7 @@ function Library:CreateWindow(WINFO)
         searching = enabled;
         dismiss_popup();
         tint_search();
-        if transition then transition:Cancel(); end;
+        if transition then transition:Cancel(); transition = nil; end;
         if enabled then
             search_frame.Visible = true;
             heading.Visible = false;
@@ -3223,8 +3254,16 @@ function Library:CreateWindow(WINFO)
             filter();
         end;
         animate(search_box, .16, { TextTransparency = enabled and 0 or 1 });
+        if Window.PerformanceMode then
+            search_frame.Size = enabled and UDim2.new(1, -180, 0, 34) or offset(0, 34);
+            search_frame.Visible = enabled;
+            heading.Visible = not enabled and not Minimized;
+            heading.TextTransparency = 0;
+            if enabled then search_box:CaptureFocus(); end;
+            return;
+        end;
         transition = tween_service:Create(search_frame,
-            TweenInfo.new(Window.PerformanceMode and 0 or (enabled and .29 or .19), Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
+            TweenInfo.new(enabled and .29 or .19, Enum.EasingStyle.Quart, Enum.EasingDirection.Out),
             { Size = enabled and UDim2.new(1, -180, 0, 34) or offset(0, 34) });
         transition.Completed:Once(function(status)
             if closed or status ~= Enum.PlaybackState.Completed or searching ~= enabled then return; end;
@@ -3391,26 +3430,36 @@ function Library:CreateWindow(WINFO)
             end;
             flakes[i] = { obj = flake, x = random:NextNumber(14, width - 14), y = random:NextNumber(0, height), speed = random:NextNumber(16, 44) };
         end;
-        Window.set_snow = function(visible)
-            for _, flake in ipairs(flakes) do flake.obj.Visible = visible; end;
-        end;
-        Window.set_snow(not Window.PerformanceMode);
-        local elapsed = 0;
-        local delta = 0;
-        maid:GiveTask(run_service.RenderStepped:Connect(function(dt)
-            if Window.PerformanceMode or not screen.Enabled or not root.Visible then return; end;
+        local elapsed, delta = 0, 0;
+        local snow_connection;
+        local function step_snow(dt)
             delta += dt;
             if delta < 1 / 30 then return; end;
             elapsed += delta;
             delta = 0;
-            if not trim.Visible then return; end;
+
             for i, flake in ipairs(flakes) do
                 flake.obj.Position = offset(flake.x + math.sin(elapsed + i) * 11, (flake.y + elapsed * flake.speed) % (height + 12) - 6);
                 if i % 4 == 0 then
                     flake.obj.Rotation = elapsed * 22 + i;
                 end;
             end;
-        end));
+        end;
+        local function sync_snow()
+            local visible = not closed and not Window.PerformanceMode and screen.Enabled and root.Visible and trim.Visible;
+            if visible and not snow_connection then
+                snow_connection = listen(run_service.RenderStepped, step_snow);
+            elseif not visible and snow_connection then
+                connections[snow_connection] = nil;
+                snow_connection:Disconnect();
+                snow_connection = nil;
+            end;
+        end;
+        Window.set_snow = sync_snow;
+        listen(screen:GetPropertyChangedSignal("Enabled"), sync_snow);
+        listen(root:GetPropertyChangedSignal("Visible"), sync_snow);
+        listen(trim:GetPropertyChangedSignal("Visible"), sync_snow);
+        sync_snow();
     end;
 
     if christmas then
@@ -3569,7 +3618,7 @@ function Library:CreateWindow(WINFO)
             local TweenInfo = TweenInfo.new(.05, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut);
 
             Tab.Focused = false;
-            TweenService:Create(TB_Frame, TweenInfo, { BackgroundTransparency = 1 }):Play();
+            motion(TB_Frame, TweenInfo, { BackgroundTransparency = 1 });
             Library:Register(TB_Icon, { ImageColor3 = "Text" }, true);
             Library:Register(TB_Title, { TextColor3 = "Text" }, true);
             TB_Stroke.Enabled = false;
@@ -3582,7 +3631,7 @@ function Library:CreateWindow(WINFO)
             local TweenInfo = TweenInfo.new(.05, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut);
             c = c or false;
 
-            TweenService:Create(TB_Frame, TweenInfo, { BackgroundTransparency = 0 }):Play();
+            motion(TB_Frame, TweenInfo, { BackgroundTransparency = 0 });
             TB_Stroke.Enabled = true;
 
             Library:Register(TB_Icon, { ImageColor3 = "Highlight" }, not c);

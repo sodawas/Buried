@@ -271,6 +271,7 @@ local function parse_profile(raw)
     if type(raw) ~= "string" or #raw > 65536 then return; end;
     local ok, data = pcall(http_service.JSONDecode, http_service, raw);
     if not ok or type(data) ~= "table" then return; end;
+    if data.menu_theme == "Christmas" then data.menu_theme = "Christmas 2026"; end;
     local values, found = {}, false;
     for key, rule in pairs(rules) do
         local value = data[key];
@@ -287,6 +288,7 @@ local function save_ui()
     last_ui = raw;
 end;
 local function load_ui(data)
+    if type(data) == "table" and data.menu_theme == "Christmas" then data.menu_theme = "Christmas 2026"; end;
     if type(data) ~= "table" or not library.Themes[data.menu_theme] or type(data.menu_key) ~= "string" then return false; end;
     for key, widget in pairs(library.Created.Flags) do
         local value = data[key];

@@ -68,7 +68,7 @@ left:CreateKeybind({
 -- Unrecognized text stays unchanged.
 -- Christmas · Enabled by default. Set it to false when creating the window to remove winter
 -- decorations. Use Snow = false to keep the trim without falling snow.
--- Theme · Default is the starting palette. Crystal and Christmas are independent color choices.
+-- Theme · Default is the starting palette. Crystal and Christmas 2026 are independent color choices.
 -- StartupAnimation · Set to true to play the intro before the window appears.
 -- Size · Vector2 in pixels. The library defaults to 860 × 580. The test base requests 860 × 580.
 -- The layout fits smaller screens automatically.
@@ -244,8 +244,7 @@ left:CreateButton({
     Callback = function() library:Notify("Ready", 3, "Buried"); end,
 });
 
--- Performance mode pauses snow and reduces motion in search, tooltips and color transitions.
--- Static decorations stay visible. Set PerformanceMode = true in CreateWindow to skip the intro
+-- Performance mode disconnects snow updates and skips decorative layers and most tweens. With getfpscap and setfpscap it raises a lower positive client cap to 2000. Disable the mode or exit the menu to restore the previous limit. Hiding the window keeps the setting active. Set PerformanceMode = true in CreateWindow to skip the intro
 -- too. Autoload runs after window creation. Set Tooltips = false to disable hints at startup.
 
 -- Save the selected profile in the test base after making changes. The gallery has no profile
