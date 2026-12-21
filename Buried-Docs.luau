@@ -330,3 +330,41 @@ left:CreateButton({
 
 -- Show the window after creating all controls.
 window:Show();
+
+-- Manager helpers
+--
+-- Signal creates a local event. Connect returns a connection. Once runs only on the next fire. Give the signal to a Maid to release all listeners.
+-- Tween starts immediately and returns a Roblox Tween. Duration is in seconds. The optional fourth and fifth arguments are easing style and direction. Defaults are Quad and Out.
+-- Cache accepts an optional lifetime in seconds. Set can override it per entry. Get returns nil for missing or expired data and preserves false. Remove deletes one key. Prune removes expired entries. Clear removes all entries.
+-- Logger supports Debug, Info, Warn and Error. Debug and Console default to false. Console enables Potassium rconsole output and may open its console. Missing or failing console functions fall back to print or warn. Error only logs.
+-- Debounce accepts the first call immediately. During the cooldown it returns false without queuing calls. An accepted call returns true followed by the callback results.
+-- Timer creates a stopped one-shot timer. Start restarts the full duration. Pause preserves the remaining seconds. Resume continues a paused timer. Stop cancels it. Destroy prevents reuse. Give timers to a Maid for automatic cleanup.
+
+local manager = library.Setup;
+local helpers = manager:Maid().new();
+local log = manager:Logger("Buried", { Debug = true, Console = false });
+local cache = helpers:GiveTask(manager:Cache(60));
+local changed = helpers:GiveTask(manager:Signal());
+changed:Once(function(value)
+    log:Info("First update", value);
+end);
+local update = manager:Debounce(0.3, function(value)
+    cache:Set("status", value);
+    changed:Fire(value);
+end);
+local timer = helpers:GiveTask(manager:Timer(2, function()
+    log:Debug("Current status", cache:Get("status"));
+end));
+update("Ready");
+timer:Start();
+timer:Pause();
+log:Debug("Seconds left", timer:Remaining());
+timer:Resume();
+local function fade(frame)
+    return helpers:GiveTask(manager:Tween(frame, 0.2, { BackgroundTransparency = 0.25 }));
+end;
+local function close_helpers()
+    helpers:DoCleaning();
+end;
+
+-- Call fade with a Frame and close_helpers when closing the UI.

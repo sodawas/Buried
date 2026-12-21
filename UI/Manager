@@ -175,4 +175,157 @@ function maid.new()
     return cleaner;
 end;
 
+local function seconds(value)
+    assert(type(value) == "number" and value >= 0 and value < math.huge, "Expected finite seconds >= 0");
+    return value;
+end;
+
+function setup:Signal()
+    local event = Instance.new("BindableEvent");
+    local signal = {};
+    function signal:Connect(callback)
+        assert(event, "Signal destroyed");
+        return event.Event:Connect(callback);
+    end;
+    function signal:Once(callback)
+        assert(event, "Signal destroyed");
+        return event.Event:Once(callback);
+    end;
+    function signal:Fire(...)
+        if event then event:Fire(...); end;
+    end;
+    function signal:Destroy()
+        if event then event:Destroy(); event = nil; end;
+    end;
+    return signal;
+end;
+
+function setup:Tween(target, duration, goals, style, direction)
+    local info = TweenInfo.new(seconds(duration), style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out);
+    local tween = game:GetService("TweenService"):Create(target, info, goals);
+    tween:Play();
+    return tween;
+end;
+
+function setup:Cache(default_ttl)
+    if default_ttl ~= nil then seconds(default_ttl); end;
+    local entries = {};
+    local cache = {};
+    function cache:Set(key, value, ttl)
+        assert(key ~= nil and value ~= nil, "Cache requires a key and value");
+        if ttl == nil then ttl = default_ttl; end;
+        entries[key] = { value = value, expires = ttl and os.clock() + seconds(ttl) };
+        return value;
+    end;
+    function cache:Get(key)
+        local entry = entries[key];
+        if not entry then return nil; end;
+        if entry.expires and os.clock() >= entry.expires then
+            entries[key] = nil;
+            return nil;
+        end;
+        return entry.value;
+    end;
+    function cache:Remove(key)
+        entries[key] = nil;
+    end;
+    function cache:Prune()
+        local count = 0;
+        for key in pairs(entries) do
+            if self:Get(key) == nil then count += 1; end;
+        end;
+        return count;
+    end;
+    function cache:Clear()
+        table.clear(entries);
+    end;
+    cache.Destroy = cache.Clear;
+    return cache;
+end;
+
+function setup:Logger(name, options)
+    local config = options or {};
+    local logger = {};
+    local prefix = "[" .. tostring(name or "Buried") .. "] ";
+    local function emit(level, sink, fallback, ...)
+        local parts = table.pack(...);
+        for i = 1, parts.n do parts[i] = tostring(parts[i]); end;
+        local line = prefix .. level .. " " .. table.concat(parts, " ", 1, parts.n);
+        if config.Console and type(sink) == "function" and pcall(sink, line .. "\n") then return; end;
+        fallback(line);
+    end;
+    function logger:Debug(...)
+        if config.Debug then emit("DEBUG", rconsoleprint, print, ...); end;
+    end;
+    function logger:Info(...)
+        emit("INFO", rconsoleinfo, print, ...);
+    end;
+    function logger:Warn(...)
+        emit("WARN", rconsolewarn, warn, ...);
+    end;
+    function logger:Error(...)
+        emit("ERROR", rconsoleerror, warn, ...);
+    end;
+    return logger;
+end;
+
+function setup:Debounce(duration, callback)
+    seconds(duration);
+    assert(type(callback) == "function", "Debounce requires a callback");
+    local ready_at = -math.huge;
+    return function(...)
+        local now = os.clock();
+        if now < ready_at then return false; end;
+        ready_at = now + duration;
+        return true, callback(...);
+    end;
+end;
+
+function setup:Timer(duration, callback)
+    seconds(duration);
+    assert(type(callback) == "function", "Timer requires a callback");
+    local timer = {};
+    local pending, deadline, paused;
+    local function schedule(delay)
+        deadline = os.clock() + delay;
+        pending = task.delay(delay, function()
+            pending, deadline = nil, nil;
+            callback();
+        end);
+    end;
+    function timer:Stop()
+        if pending then task.cancel(pending); end;
+        pending, deadline, paused = nil, nil, nil;
+    end;
+    function timer:Start()
+        assert(callback, "Timer destroyed");
+        self:Stop();
+        schedule(duration);
+        return self;
+    end;
+    function timer:Remaining()
+        if deadline then return math.max(0, deadline - os.clock()); end;
+        return paused or 0;
+    end;
+    function timer:Pause()
+        if not pending then return false; end;
+        paused = self:Remaining();
+        task.cancel(pending);
+        pending, deadline = nil, nil;
+        return true;
+    end;
+    function timer:Resume()
+        if not paused then return false; end;
+        local delay = paused;
+        paused = nil;
+        schedule(delay);
+        return true;
+    end;
+    function timer:Destroy()
+        self:Stop();
+        callback = nil;
+    end;
+    return timer;
+end;
+
 return setup;
