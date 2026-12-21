@@ -2717,20 +2717,19 @@ local function intro()
     local art = library:Artwork("wordmark");
     if art then
         local image = make("ImageLabel", stage, {
-            BackgroundTransparency = 1, Image = art, ImageTransparency = 1,
+            BackgroundTransparency = 1, Image = art, ImageTransparency = .99,
             Size = offset(412, 70), Position = offset(64, 38), ZIndex = 105,
         });
-        local shown = false;
-        local function reveal()
-            if shown or not image.IsLoaded then return; end;
-            shown = true;
+        local deadline = os.clock() + .75;
+        while not image.IsLoaded and os.clock() < deadline do task.wait(); end;
+        if image.IsLoaded then
             title.Visible = false;
             animate(image, .29, { ImageTransparency = 0 });
+        else
+            image:Destroy();
         end;
-        image:GetPropertyChangedSignal("IsLoaded"):Connect(reveal);
-        reveal();
     end;
-    animate(title, .34, { TextTransparency = 0 });
+    if title.Visible then animate(title, .34, { TextTransparency = 0 }); end;
     local hot = pane(stage, offset(48, 118), offset(0, 0), white, 1, 106);
     for i = 1, 7 do
         ray(hot, 0, 0, 35 + 17 * i, i * 5, amber, .76 + .032 * i, 106);
