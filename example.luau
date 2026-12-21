@@ -44,6 +44,7 @@ end;
 
 basic:CreateToggle({
     Text = "Notifications",
+    Subtext = "Show a message when testing the button or F6.",
     Default = true,
     Callback = function(value)
         enabled = value;
@@ -99,6 +100,7 @@ choices:CreateDropdown({
 
 choices:CreateDropdown({
     Text = "Multi-select",
+    Subtext = "Select multiple items.",
     Choices = { "Stars", "Moon", "Snow", "Clouds" },
     Multi = true,
     Default = { "Stars", "Moon" },
@@ -122,6 +124,7 @@ palette:CreateDropdown({
 local swatch = palette:CreateLabel({ Text = "Pick a color" });
 palette:CreateColorPicker({
     Text = "Color picker",
+    Subtext = "Choose a display color.",
     Default = Color3.fromRGB(177, 152, 255),
     Callback = function(color)
         swatch:ChangeText(string.format("RGB  %d / %d / %d", math.round(color.R * 255), math.round(color.G * 255), math.round(color.B * 255)));
@@ -130,6 +133,7 @@ palette:CreateColorPicker({
 
 palette:CreateSlider({
     Text = "Transparency",
+    Subtext = "Adjust the window background.",
     Default = 16,
     Limits = { 0, 75 },
     Increment = 1,
