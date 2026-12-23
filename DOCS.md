@@ -351,4 +351,4 @@ end;
 
 Call fade with a Frame and close_helpers when closing the UI.
 
-Game support uses game.GameId for profiles, UI settings, session and autoload. Places in one experience share these files. Unknown games use the universal tabs with their own folder. The game_support registry maps experience IDs to extra tabs. Meme Defense adds a manual Waves tracker. Sniper Arena adds a manual Practice log. Only goals and wave settings persist, not hit counts.
+Game support uses game.GameId for profiles, UI settings, session and autoload. Places in one experience share these files. Unknown games use the universal tabs with their own folder. Registered experiences show only their configured tabs followed by Config and Account. Use tabs for experience-wide titles and places for per-place lists. An empty list means settings only. Main, Player, Visuals and Misc only run in universal mode.

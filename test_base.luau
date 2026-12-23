@@ -71,18 +71,19 @@ local window = library:CreateWindow({
 });
 
 local game_support = {
-    [6535529053] = { title = "Meme Defense", tab = "Waves", macro_place = 102562673738774 },
-    [9534705677] = { title = "Sniper Arena", tab = "Practice" },
+    [6535529053] = { title = "Meme Defense", tabs = {} },
+    [9534705677] = { title = "Sniper Arena", tabs = {} },
 };
 local game_id = game.GameId or 0;
 local place_id = game.PlaceId or 0;
 local game_key = game_id > 0 and tostring(game_id) or ("place_" .. tostring(place_id));
 local support = game_support[game_id];
-local tab_names = { "Main" };
-if support then table.insert(tab_names, support.tab); end;
-for _, title in ipairs({ "Player", "Visuals", "Misc", "Config", "Account" }) do
-    table.insert(tab_names, title);
+local tab_names = support and table.clone(support.tabs) or { "Main", "Player", "Visuals", "Misc" };
+if support and support.places and support.places[place_id] then
+    for _, title in ipairs(support.places[place_id]) do table.insert(tab_names, title); end;
 end;
+table.insert(tab_names, "Config");
+table.insert(tab_names, "Account");
 local tabs = {};
 for _, title in ipairs(tab_names) do
     tabs[string.lower(title)] = window:CreateTab({ Title = title });
@@ -92,10 +93,6 @@ local function create_section(tab, title, side)
     return tab:CreateSection({ Title = title, Side = side });
 end;
 
-local general = create_section(tabs.main, "General", "Left");
-local player = create_section(tabs.player, "Character", "Left");
-local visuals = create_section(tabs.visuals, "Display", "Left");
-local misc = create_section(tabs.misc, "General", "Left");
 local saved_section = create_section(tabs.config, "Saved profiles", "Left");
 local configs = create_section(tabs.config, "Configs", "Left");
 local appearance = create_section(tabs.config, "Appearance", "Right");
@@ -109,7 +106,6 @@ local function create_button(section, text, callback)
     });
 end;
 
-local shortcuts = create_section(tabs.main, "Quick access", "Right");
 local identity = create_section(tabs.account, "Roblox profile", "Left");
 local license = create_section(tabs.account, "License preview", "Right");
 local client = game:GetService("Players").LocalPlayer;
@@ -139,44 +135,50 @@ detail(license, "Key status", account.status, rgb(102, 228, 158));
 detail(license, "Key expiry", account.expiry, gold);
 detail(license, "Activated date", account.activated);
 license:CreateLabel({ Text = "Demo values · No license service" });
-local banner = pane(general.UI, offset(0, 0), UDim2.new(1, 0, 0, 163), rgb(39, 23, 16), 0, 2, 6);
-banner.ClipsDescendants = true;
-gradient(banner, rgb(255, 197, 138), rgb(82, 64, 82), 55);
-local title = caption(banner, "BURIED", scale(0, .28), scale(1, .44), white, 37, 3);
-local function fit_banner()
-    banner.Size = UDim2.new(1, 0, 0, math.clamp(math.round(banner.AbsoluteSize.X * .562), 110, 200));
-end;
-banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit_banner);
-fit_banner();
-general:AddContent(banner, "Buried Test Base");
-task.spawn(function()
-    local asset = library:Artwork("banner");
-    if not asset or not banner.Parent then return; end;
-    local image = make("ImageLabel", banner, {
-        BackgroundTransparency = 1, Image = asset, ScaleType = Enum.ScaleType.Crop,
-        Size = scale(1, 1), ZIndex = 4,
-    });
-    make("UICorner", image, { CornerRadius = UDim.new(0, 6) });
-    local function loaded() if image.IsLoaded then title.Visible = false; end; end;
-    image:GetPropertyChangedSignal("IsLoaded"):Connect(loaded);
-    loaded();
-end);
-detail(general, "Signed in as", username);
-create_button(general, "View account", function() tabs.account.Focus(); end);
-local profiles = create_section(tabs.main, "Profiles", "Left");
-local summary = detail(profiles, "Saved profiles", "Checking…");
+local fps_card, summary;
 local function update_summary(count, name)
+    if not summary then return; end;
     local mode = name and name ~= "" and ("Autoload: " .. name) or "Autoload off";
     summary.Text = tostring(count) .. "  ·  " .. mode;
 end;
-create_button(profiles, "Manage profiles", function() tabs.config.Focus(); end);
-for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
-    create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
+if not support then
+    local general = create_section(tabs.main, "General", "Left");
+    local shortcuts = create_section(tabs.main, "Quick access", "Right");
+    local banner = pane(general.UI, offset(0, 0), UDim2.new(1, 0, 0, 163), rgb(39, 23, 16), 0, 2, 6);
+    banner.ClipsDescendants = true;
+    gradient(banner, rgb(255, 197, 138), rgb(82, 64, 82), 55);
+    local title = caption(banner, "BURIED", scale(0, .28), scale(1, .44), white, 37, 3);
+    local function fit_banner()
+        banner.Size = UDim2.new(1, 0, 0, math.clamp(math.round(banner.AbsoluteSize.X * .562), 110, 200));
+    end;
+    banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit_banner);
+    fit_banner();
+    general:AddContent(banner, "Buried Test Base");
+    task.spawn(function()
+        local asset = library:Artwork("banner");
+        if not asset or not banner.Parent then return; end;
+        local image = make("ImageLabel", banner, {
+            BackgroundTransparency = 1, Image = asset, ScaleType = Enum.ScaleType.Crop,
+            Size = scale(1, 1), ZIndex = 4,
+        });
+        make("UICorner", image, { CornerRadius = UDim.new(0, 6) });
+        local function loaded() if image.IsLoaded then title.Visible = false; end; end;
+        image:GetPropertyChangedSignal("IsLoaded"):Connect(loaded);
+        loaded();
+    end);
+    detail(general, "Signed in as", username);
+    create_button(general, "View account", function() tabs.account.Focus(); end);
+    local profiles = create_section(tabs.main, "Profiles", "Left");
+    summary = detail(profiles, "Saved profiles", "Checking…");
+    create_button(profiles, "Manage profiles", function() tabs.config.Focus(); end);
+    for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
+        create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
+    end;
+    local session = create_section(tabs.main, "Session", "Right");
+    fps_card = session:CreateStatCard({ Text = "Frame rate", Suffix = " FPS" });
+    create_button(session, "Search controls   ·   Ctrl + F", function() window:OpenSearch(); end);
+    create_button(session, "Minimize", function() window:Minimize(true); end);
 end;
-local session = create_section(tabs.main, "Session", "Right");
-local fps_card = session:CreateStatCard({ Text = "Frame rate", Suffix = " FPS" });
-create_button(session, "Search controls   ·   Ctrl + F", function() window:OpenSearch(); end);
-create_button(session, "Minimize", function() window:Minimize(true); end);
 
 library.Paths.Folder = "Buried";
 library.Paths.Secondary = "Games/" .. game_key;
@@ -318,6 +320,7 @@ local function parse_profile(raw)
         if rule.limits and not (value >= rule.limits[1] and value <= rule.limits[2] and value % 1 == 0) then return; end;
         values[key] = value;
     end;
+    if support and not next(rules) and (type(data.saved_theme) == "string" or type(data.menu_theme) == "string") then return values; end;
     if found or (library.Themes[data.menu_theme] and type(data.menu_key) == "string") then return values; end;
 end;
 local function save_ui()
@@ -504,6 +507,7 @@ local json_input = transfer:CreateInput({ Text = "Profile JSON", Placeholder = "
 config_button(transfer, "Export JSON", function(name)
     local values = parse_profile(readfile(config_path(name)));
     if not values then return "Invalid profile."; end;
+    if support then values.saved_theme = library.Theme; end;
     local raw = http_service:JSONEncode(values);
     json_input:SetValue(raw);
     if setclipboard and pcall(setclipboard, raw) then return "Copied saved profile to clipboard."; end;
@@ -512,6 +516,7 @@ end, true);
 config_button(transfer, "Import JSON", function(_, target)
     local values = parse_profile(json_input.Value);
     if not values then return "Invalid profile JSON."; end;
+    if support then values.saved_theme = library.Theme; end;
     store(config_path(target), http_service:JSONEncode(values));
     refresh(target);
     config_name:SetValue("");
@@ -602,10 +607,7 @@ create_button(menu, "Exit Menu", function()
     window:Exit();
 end);
 
-local players = game:GetService("Players");
-local input = game:GetService("UserInputService");
 local run_service = game:GetService("RunService");
-local movement = create_section(tabs.player, "Flight", "Right");
 local options = {};
 local function control(section, key, title, default, limits, hint)
     rules[key] = { default = default, limits = limits };
@@ -621,132 +623,114 @@ local function control(section, key, title, default, limits, hint)
     end;
     return section:CreateToggle(info);
 end;
-if support then
-    local game_tab = tabs[support.tab:lower()];
-    local panel = create_section(game_tab, support.title, "Left");
-    local details = create_section(game_tab, "Game support", "Right");
-    detail(details, "Game ID", game_key);
-    detail(details, "Place ID", tostring(place_id));
-    create_button(details, "Manage game profiles", function() tabs.config.Focus(); end);
-    if support.tab == "Waves" then
-        local wave = control(panel, "meme_wave", "Current wave", 1, { 1, 200 });
-        control(panel, "meme_goal", "Wave goal", 30, { 1, 200 });
-        create_button(panel, "Next wave", function()
-            wave:SetValue(math.min(200, wave.Value + 1));
-            if wave.Value == options.meme_goal then library:Notify("Wave goal reached.", 3, support.title); end;
-        end);
-        create_button(panel, "Reset wave", function() wave:SetValue(1); end);
-        panel:CreateLabel({ Text = "Manual wave tracker" });
-    elseif support.tab == "Practice" then
-        local hits, shots = 0, 0;
-        local round = panel:CreateLabel({ Text = "0 hits  ·  0 shots" });
-        local accuracy = panel:CreateProgress({ Text = "Accuracy", Default = 0 });
-        control(panel, "sniper_goal", "Practice shots", 30, { 5, 200 });
-        local function update()
-            round:ChangeText(string.format("%d hits  ·  %d shots", hits, shots));
-            accuracy:SetValue(math.round(100 * hits / math.max(shots, 1)));
-            if shots == options.sniper_goal then library:Notify("Practice goal reached.", 3, support.title); end;
-        end;
-        create_button(panel, "Log hit", function() shots += 1; hits += 1; update(); end);
-        create_button(panel, "Log miss", function() shots += 1; update(); end);
-        create_button(panel, "Reset session", function() shots, hits = 0, 0; update(); end);
-        panel:CreateLabel({ Text = "Manual practice log" });
-    end;
-end;
-local speed = control(player, "custom_speed", "WalkSpeed", false);
-control(player, "walk_speed", "Walking speed", 24, { 1, 100 });
-local flight = control(movement, "flight", "Fly", false, nil, "WASD to move, Space to rise, Left Ctrl to descend.");
-control(movement, "flight_speed", "Flight speed", 40, { 5, 150 });
-local esp = control(visuals, "player_esp", "Player ESP", false);
-control(visuals, "team_filter", "Hide teammates", false);
-control(visuals, "esp_range", "Range (studs)", 500, { 50, 3000 });
-local zoom = control(misc, "custom_fov", "Custom field of view", false);
-control(misc, "field_of_view", "Field of view", 80, { 40, 110 });
-local shadows = control(misc, "disable_shadows", "Disable shadows", false);
-create_button(misc, "Disable all features", function()
-    for _, item in ipairs({ speed, flight, esp, zoom, shadows }) do item:SetValue(false); end;
-end);
+local step, cleanup_universal;
+if not support then
+    local players = game:GetService("Players");
+    local input = game:GetService("UserInputService");
+    local player = create_section(tabs.player, "Character", "Left");
+    local visuals = create_section(tabs.visuals, "Display", "Left");
+    local misc = create_section(tabs.misc, "General", "Left");
+    local movement = create_section(tabs.player, "Flight", "Right");
+    local speed = control(player, "custom_speed", "WalkSpeed", false);
+    control(player, "walk_speed", "Walking speed", 24, { 1, 100 });
+    local flight = control(movement, "flight", "Fly", false, nil, "WASD to move, Space to rise, Left Ctrl to descend.");
+    control(movement, "flight_speed", "Flight speed", 40, { 5, 150 });
+    local esp = control(visuals, "player_esp", "Player ESP", false);
+    control(visuals, "team_filter", "Hide teammates", false);
+    control(visuals, "esp_range", "Range (studs)", 500, { 50, 3000 });
+    local zoom = control(misc, "custom_fov", "Custom field of view", false);
+    control(misc, "field_of_view", "Field of view", 80, { 40, 110 });
+    local shadows = control(misc, "disable_shadows", "Disable shadows", false);
+    create_button(misc, "Disable all features", function()
+        for _, item in ipairs({ speed, flight, esp, zoom, shadows }) do item:SetValue(false); end;
+    end);
 
-local saved, highlights = {}, {};
-local function override(key, object, property, value)
-    local old = saved[key];
-    if old and (old.object ~= object or value == nil) then
-        if old.object[property] == old.last then old.object[property] = old.value; end;
-        saved[key] = nil;
-        old = nil;
-    end;
-    if object and value ~= nil then
-        if not old then
-            saved[key] = { object = object, property = property, value = object[property], last = value };
-        else
-            old.last = value;
+    local saved, highlights = {}, {};
+    local function override(key, object, property, value)
+        local old = saved[key];
+        if old and (old.object ~= object or value == nil) then
+            if old.object[property] == old.last then old.object[property] = old.value; end;
+            saved[key] = nil;
+            old = nil;
         end;
-        if object[property] ~= value then object[property] = value; end;
+        if object and value ~= nil then
+            if not old then
+                saved[key] = { object = object, property = property, value = object[property], last = value };
+            else
+                old.last = value;
+            end;
+            if object[property] ~= value then object[property] = value; end;
+        end;
     end;
-end;
-local function update_highlights(origin)
-    local visible = {};
-    if origin and options.player_esp then
-        for _, other in ipairs(players:GetPlayers()) do
-            local model = other.Character;
-            local target = model and model:FindFirstChild("HumanoidRootPart");
-            local teammate = client.Team and not client.Neutral and not other.Neutral and other.Team == client.Team;
-            if other ~= client and target and not (options.team_filter and teammate)
-                and (target.Position - origin.Position).Magnitude <= options.esp_range then
-                visible[model] = true;
-                if not highlights[model] then
-                    highlights[model] = make("Highlight", model, {
-                        Adornee = model, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
-                        FillColor = rgb(147, 112, 255), FillTransparency = .78, OutlineColor = white,
-                    });
+    local function update_highlights(origin)
+        local visible = {};
+        if origin and options.player_esp then
+            for _, other in ipairs(players:GetPlayers()) do
+                local model = other.Character;
+                local target = model and model:FindFirstChild("HumanoidRootPart");
+                local teammate = client.Team and not client.Neutral and not other.Neutral and other.Team == client.Team;
+                if other ~= client and target and not (options.team_filter and teammate)
+                    and (target.Position - origin.Position).Magnitude <= options.esp_range then
+                    visible[model] = true;
+                    if not highlights[model] then
+                        highlights[model] = make("Highlight", model, {
+                            Adornee = model, DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+                            FillColor = rgb(147, 112, 255), FillTransparency = .78, OutlineColor = white,
+                        });
+                    end;
                 end;
             end;
         end;
-    end;
-    for model, mark in pairs(highlights) do
-        if not visible[model] then mark:Destroy(); highlights[model] = nil; end;
-    end;
-end;
-local function axis(a, b)
-    return (input:IsKeyDown(Enum.KeyCode[a]) and 1 or 0) - (input:IsKeyDown(Enum.KeyCode[b]) and 1 or 0);
-end;
-local lighting = game:GetService("Lighting");
-local flying_root, velocity, attachment;
-local function land()
-    if velocity then velocity:Destroy(); attachment:Destroy(); end;
-    velocity, attachment, flying_root = nil, nil, nil;
-end;
-local elapsed = 0;
-local function step(dt)
-    local character = client.Character;
-    local humanoid = character and character:FindFirstChildOfClass("Humanoid");
-    local root = humanoid and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart") or nil;
-    local camera = workspace.CurrentCamera;
-    override("speed", humanoid, "WalkSpeed", options.custom_speed and options.walk_speed or nil);
-    override("camera", camera, "FieldOfView", options.custom_fov and options.field_of_view or nil);
-    local shadow_value;
-    if options.disable_shadows then shadow_value = false; end;
-    override("lighting", lighting, "GlobalShadows", shadow_value);
-    local active = root and camera and options.flight and not humanoid.Sit;
-    if flying_root and (not active or flying_root ~= root) then land(); end;
-    if active then
-        if not velocity then
-            flying_root = root;
-            attachment = make("Attachment", root, {});
-            velocity = make("LinearVelocity", root, {
-                Attachment0 = attachment, RelativeTo = Enum.ActuatorRelativeTo.World,
-                ForceLimitsEnabled = false, VectorVelocity = Vector3.zero,
-            });
+        for model, mark in pairs(highlights) do
+            if not visible[model] then mark:Destroy(); highlights[model] = nil; end;
         end;
-        local direction = Vector3.zero;
-        if not input:GetFocusedTextBox() then
-            direction = camera.CFrame.LookVector * axis("W", "S") + camera.CFrame.RightVector * axis("D", "A")
-                + Vector3.yAxis * axis("Space", "LeftControl");
-        end;
-        velocity.VectorVelocity = direction * (options.flight_speed / math.max(1, direction.Magnitude));
     end;
-    elapsed += dt;
-    if elapsed >= .2 then elapsed = 0; update_highlights(root); end;
+    local function axis(a, b)
+        return (input:IsKeyDown(Enum.KeyCode[a]) and 1 or 0) - (input:IsKeyDown(Enum.KeyCode[b]) and 1 or 0);
+    end;
+    local lighting = game:GetService("Lighting");
+    local flying_root, velocity, attachment;
+    local function land()
+        if velocity then velocity:Destroy(); attachment:Destroy(); end;
+        velocity, attachment, flying_root = nil, nil, nil;
+    end;
+    local elapsed = 0;
+    step = function(dt)
+        local character = client.Character;
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid");
+        local root = humanoid and humanoid.Health > 0 and character:FindFirstChild("HumanoidRootPart") or nil;
+        local camera = workspace.CurrentCamera;
+        override("speed", humanoid, "WalkSpeed", options.custom_speed and options.walk_speed or nil);
+        override("camera", camera, "FieldOfView", options.custom_fov and options.field_of_view or nil);
+        local shadow_value;
+        if options.disable_shadows then shadow_value = false; end;
+        override("lighting", lighting, "GlobalShadows", shadow_value);
+        local active = root and camera and options.flight and not humanoid.Sit;
+        if flying_root and (not active or flying_root ~= root) then land(); end;
+        if active then
+            if not velocity then
+                flying_root = root;
+                attachment = make("Attachment", root, {});
+                velocity = make("LinearVelocity", root, {
+                    Attachment0 = attachment, RelativeTo = Enum.ActuatorRelativeTo.World,
+                    ForceLimitsEnabled = false, VectorVelocity = Vector3.zero,
+                });
+            end;
+            local direction = Vector3.zero;
+            if not input:GetFocusedTextBox() then
+                direction = camera.CFrame.LookVector * axis("W", "S") + camera.CFrame.RightVector * axis("D", "A")
+                    + Vector3.yAxis * axis("Space", "LeftControl");
+            end;
+            velocity.VectorVelocity = direction * (options.flight_speed / math.max(1, direction.Magnitude));
+        end;
+        elapsed += dt;
+        if elapsed >= .2 then elapsed = 0; update_highlights(root); end;
+    end;
+    cleanup_universal = function()
+        land();
+        update_highlights(nil);
+        for key, old in pairs(saved) do override(key, nil, old.property, nil); end;
+    end;
 end;
 local timer, frames, frame_time = 0, 0, 0;
 local function autosave_tick(dt)
@@ -758,9 +742,9 @@ local function autosave_tick(dt)
 end;
 local connection = run_service.Heartbeat:Connect(function(dt)
     autosave_tick(dt);
-    step(dt);
+    if step then step(dt); end;
 end);
-local fps_connection = run_service.RenderStepped:Connect(function(dt)
+local fps_connection = fps_card and run_service.RenderStepped:Connect(function(dt)
     frames += 1;
     frame_time += dt;
     if frame_time >= 1 then
@@ -773,11 +757,9 @@ end);
 local original_exit = window.Exit;
 function window:Exit()
     connection:Disconnect();
-    fps_connection:Disconnect();
+    if fps_connection then fps_connection:Disconnect(); end;
     run_action(flush);
-    land();
-    update_highlights(nil);
-    for key, old in pairs(saved) do override(key, nil, old.property, nil); end;
+    if cleanup_universal then cleanup_universal(); end;
     original_exit(self);
 end;
 
