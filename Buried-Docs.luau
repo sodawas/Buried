@@ -10,7 +10,7 @@
 -- If the GitHub API is unavailable, the UI loads from main and displays Unavailable.
 -- The Account tab reads Roblox profile data.
 -- License values are demo data until a license service is connected.
--- Copy existing profiles and autoload.txt into Buried/TestBase to keep using them.
+-- In Config > Transfer, select a legacy profile, enter a new name and choose Copy to this game. Load the copy and set Autoload separately.
 -- Artwork needs local PNG file access and a custom asset loader.
 -- A text title is used when images cannot load.
 
@@ -263,7 +263,7 @@ left:CreateButton({
 -- 5. Delete Config opens a confirmation dialog. Deleting the autoload profile clears autoload.
 -- 6. Select a saved profile, enter a new name and choose Duplicate Config to copy its saved values.
 -- 7. Export JSON copies saved features. Paste JSON under Transfer, enter a new name and press Import JSON. Load the imported profile to activate it.
--- 8. Save UI settings stores the theme, custom colors, menu key, favorites and preferences in Buried/TestBase/interface.dat. It loads on startup independently of profiles. Reset Menu restores Default and RightShift.
+-- 8. Save UI settings stores the theme, custom colors, menu key, favorites and preferences in Buried/Games/<GameId>/interface.dat. It loads on startup independently of profiles. Reset Menu restores Default and RightShift.
 -- 9. Auto-save is always enabled. Every second and on exit, changed UI settings and feature values are saved separately. Without an active profile, session.dat stores the unnamed session and restores it when Autoload is off. Create, Save and Load set the active profile. Selecting a name alone does not switch profiles. Saved profiles sorts by name and displays three entries per page. Theme is the palette at the last save. Loading features leaves the shared UI theme unchanged. Main shows up to 24 one-second FPS samples while visible.
 --
 -- Loader
@@ -367,3 +367,5 @@ local function close_helpers()
 end;
 
 -- Call fade with a Frame and close_helpers when closing the UI.
+
+-- Game support uses game.GameId for profiles, UI settings, session and autoload. Places in one experience share these files. Unknown games use the universal tabs with their own folder. The game_support registry maps experience IDs to extra tabs. Meme Defense adds a manual Waves tracker. Sniper Arena adds a manual Practice log. Only goals and wave settings persist, not hit counts.

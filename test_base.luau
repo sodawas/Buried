@@ -70,8 +70,21 @@ local window = library:CreateWindow({
     DeferShow = true,
 });
 
+local game_support = {
+    [6535529053] = { title = "Meme Defense", tab = "Waves", macro_place = 102562673738774 },
+    [9534705677] = { title = "Sniper Arena", tab = "Practice" },
+};
+local game_id = game.GameId or 0;
+local place_id = game.PlaceId or 0;
+local game_key = game_id > 0 and tostring(game_id) or ("place_" .. tostring(place_id));
+local support = game_support[game_id];
+local tab_names = { "Main" };
+if support then table.insert(tab_names, support.tab); end;
+for _, title in ipairs({ "Player", "Visuals", "Misc", "Config", "Account" }) do
+    table.insert(tab_names, title);
+end;
 local tabs = {};
-for index, title in ipairs({ "Main", "Player", "Visuals", "Misc", "Config", "Account" }) do
+for _, title in ipairs(tab_names) do
     tabs[string.lower(title)] = window:CreateTab({ Title = title });
 end;
 
@@ -166,7 +179,7 @@ create_button(session, "Search controls   ·   Ctrl + F", function() window:Open
 create_button(session, "Minimize", function() window:Minimize(true); end);
 
 library.Paths.Folder = "Buried";
-library.Paths.Secondary = "TestBase";
+library.Paths.Secondary = "Games/" .. game_key;
 
 local folder = library.Paths.Folder .. "/" .. library.Paths.Secondary;
 local autoload_path = folder .. "/autoload.txt";
@@ -177,6 +190,7 @@ local config_name = configs:CreateInput({
     Placeholder = "Name",
     Default = "",
 });
+configs:CreateLabel({ Text = (support and support.title or "Universal") .. "  ·  " .. game_key });
 local profile = configs:CreateDropdown({ Text = "Config", Choices = {} });
 local busy = false;
 
@@ -192,12 +206,13 @@ local function valid_name(name)
         and not base:match("^com%d$") and not base:match("^lpt%d$");
 end;
 
-local function list_configs()
+local function list_configs(directory)
+    directory = directory or folder;
     local names = {};
-    if isfolder(folder) then
-        for _, path in ipairs(listfiles(folder)) do
+    if isfolder(directory) then
+        for _, path in ipairs(listfiles(directory)) do
             local name = path:match("([^/\\]+)%.json$");
-            if name and valid_name(name) and isfile(config_path(name)) then
+            if name and valid_name(name) and isfile(directory .. "/" .. name .. ".json") then
                 table.insert(names, name);
             end;
         end;
@@ -265,6 +280,7 @@ local function activate(name, written)
 end;
 local function ensure_folder()
     if not isfolder("Buried") then makefolder("Buried"); end;
+    if not isfolder("Buried/Games") then makefolder("Buried/Games"); end;
     if not isfolder(folder) then makefolder(folder); end;
 end;
 local function store(path, raw)
@@ -469,6 +485,21 @@ config_button(configs, "Duplicate Config", function(name, target)
     return "Duplicated as " .. target .. ".";
 end, true, true);
 local transfer = create_section(tabs.config, "Transfer", "Left");
+local legacy_folder = "Buried/TestBase";
+local legacy_names = list_configs(legacy_folder);
+if #legacy_names > 0 then
+    local old = transfer:CreateDropdown({ Text = "Legacy profile", Choices = legacy_names });
+    config_button(transfer, "Copy to this game", function(_, target)
+        local name = old.Value;
+        if not name or not valid_name(name) then return "Select a legacy profile first."; end;
+        local raw = readfile(legacy_folder .. "/" .. name .. ".json");
+        if not parse_profile(raw) then return "Invalid legacy profile."; end;
+        store(config_path(target), raw);
+        refresh(target);
+        config_name:SetValue("");
+        return "Copied " .. target .. ". Load it to activate.";
+    end, false, true);
+end;
 local json_input = transfer:CreateInput({ Text = "Profile JSON", Placeholder = "Paste JSON here", Default = "" });
 config_button(transfer, "Export JSON", function(name)
     local values = parse_profile(readfile(config_path(name)));
@@ -589,6 +620,38 @@ local function control(section, key, title, default, limits, hint)
         return section:CreateSlider(info);
     end;
     return section:CreateToggle(info);
+end;
+if support then
+    local game_tab = tabs[support.tab:lower()];
+    local panel = create_section(game_tab, support.title, "Left");
+    local details = create_section(game_tab, "Game support", "Right");
+    detail(details, "Game ID", game_key);
+    detail(details, "Place ID", tostring(place_id));
+    create_button(details, "Manage game profiles", function() tabs.config.Focus(); end);
+    if support.tab == "Waves" then
+        local wave = control(panel, "meme_wave", "Current wave", 1, { 1, 200 });
+        control(panel, "meme_goal", "Wave goal", 30, { 1, 200 });
+        create_button(panel, "Next wave", function()
+            wave:SetValue(math.min(200, wave.Value + 1));
+            if wave.Value == options.meme_goal then library:Notify("Wave goal reached.", 3, support.title); end;
+        end);
+        create_button(panel, "Reset wave", function() wave:SetValue(1); end);
+        panel:CreateLabel({ Text = "Manual wave tracker" });
+    elseif support.tab == "Practice" then
+        local hits, shots = 0, 0;
+        local round = panel:CreateLabel({ Text = "0 hits  ·  0 shots" });
+        local accuracy = panel:CreateProgress({ Text = "Accuracy", Default = 0 });
+        control(panel, "sniper_goal", "Practice shots", 30, { 5, 200 });
+        local function update()
+            round:ChangeText(string.format("%d hits  ·  %d shots", hits, shots));
+            accuracy:SetValue(math.round(100 * hits / math.max(shots, 1)));
+            if shots == options.sniper_goal then library:Notify("Practice goal reached.", 3, support.title); end;
+        end;
+        create_button(panel, "Log hit", function() shots += 1; hits += 1; update(); end);
+        create_button(panel, "Log miss", function() shots += 1; update(); end);
+        create_button(panel, "Reset session", function() shots, hits = 0, 0; update(); end);
+        panel:CreateLabel({ Text = "Manual practice log" });
+    end;
 end;
 local speed = control(player, "custom_speed", "WalkSpeed", false);
 control(player, "walk_speed", "Walking speed", 24, { 1, 100 });
