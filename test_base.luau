@@ -60,7 +60,7 @@ end;
 local window = library:CreateWindow({
     Title = "Buried",
     Language = "en",
-    Subtitle = "T E S T   B A S E",
+    AutoGameTitle = true,
     BuildId = build_id,
     Size = Vector2.new(860, 580),
     Transparency = .16,

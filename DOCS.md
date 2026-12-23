@@ -15,7 +15,7 @@ local repo = "https://raw.githubusercontent.com/sodawas/Buried/refs/heads/main/U
 local library = loadstring(game:HttpGet(repo .. "Library"))();
 local window = library:CreateWindow({
     Title = "Buried",
-    Subtitle = "Winter",
+    AutoGameTitle = true,
     Christmas = true,
     Theme = "Default",
     StartupAnimation = true,
@@ -50,7 +50,7 @@ window:Show();
 
 | Option | Behavior |
 | --- | --- |
-| Title, Subtitle | Set the heading and second line. Call `window:SetSubtitle("Winter")` to update the subtitle. |
+| Title, Subtitle | AutoGameTitle = true shows the experience name without emoji or square-bracket tags. It falls back to the place name, then ROBLOX. Omit it for a fixed Subtitle. Call `window:SetSubtitle("Winter")` to update the subtitle. |
 | Language | English is the default. Use `Language = "en"` at startup or `window:SetLanguage("en")` while running. The language icon switches between English and German. |
 | Translations | Optional table mapping English source strings to their German equivalents. Unrecognized text stays unchanged. |
 | Christmas | Enabled by default. Set it to false when creating the window to remove winter decorations. Use Snow = false to keep the trim without falling snow. |

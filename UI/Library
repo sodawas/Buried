@@ -2935,6 +2935,51 @@ style_element = function(class, props, bindings, obj)
     end;
 end;
 
+local function clean_title(raw)
+    if type(raw) ~= "string" or not utf8.len(raw) then return ""; end;
+    local text = raw:gsub("［", "["):gsub("］", "]"):gsub("【", "["):gsub("】", "]");
+    text = text:gsub("%b[]", " "):gsub("[%[%]]", " ");
+    text = text:gsub("[0-9#*]️⃣", " "):gsub("[0-9#*]⃣", " ");
+    local parts = {};
+    for _, c in utf8.codes(text) do
+        if c == 0xFE0F or c == 0xFE0E or c == 0x200D or c == 0x20E3
+            or (c >= 0xE0020 and c <= 0xE007F) then
+            continue;
+        end;
+        if (c >= 0x1F000 and c <= 0x1FAFF) or (c >= 0x2600 and c <= 0x27BF)
+            or (c >= 0x2B00 and c <= 0x2BFF) or (c >= 0x23E9 and c <= 0x23FF)
+            or (c >= 0x2194 and c <= 0x2199) or (c >= 0x25AA and c <= 0x25FF)
+            or c == 0x231A or c == 0x231B or c == 0x23F0 or c == 0x2122 or c == 0xA9
+            or c == 0xAE or c == 0xA0 or c == 0x200B or c == 0x3000 then
+            table.insert(parts, " ");
+        else
+            table.insert(parts, utf8.char(c));
+        end;
+    end;
+    local name = table.concat(parts):gsub("%s+", " "):gsub("^[%s|%-:]+", ""):gsub("[%s|%-:]+$", "");
+    name = name:gsub("^•%s*", ""):gsub("%s*•$", "");
+    return name:upper();
+end;
+
+local function game_title()
+    if game.GameId and game.GameId > 0 then
+        local ok, name = pcall(function()
+            local url = "https://games.roblox.com/v1/games?universeIds=" .. tostring(game.GameId);
+            local data = game:GetService("HttpService"):JSONDecode(game:HttpGet(url));
+            return clean_title(data.data[1].name);
+        end);
+        if ok and name ~= "" then return name; end;
+    end;
+    if game.PlaceId and game.PlaceId > 0 then
+        local ok, name = pcall(function()
+            return clean_title(game:GetService("MarketplaceService"):GetProductInfoAsync(game.PlaceId, Enum.InfoType.Asset).Name);
+        end);
+        if ok and name ~= "" then return name; end;
+    end;
+    return "ROBLOX";
+end;
+
+
 function Library:CreateWindow(WINFO)
     local Window = WINFO or {};
     Window.Title = Window.Title or "Buried";
@@ -3244,9 +3289,12 @@ function Library:CreateWindow(WINFO)
         local shard = pane(canvas, offset(115 * i, -180), offset(i % 2 == 0 and 80 or 2, 900), white, .977, -4);
         shard.Rotation = 28;
     end;
+    if Window.AutoGameTitle then Window.Subtitle = "…"; end;
     local subtitle = caption(root, Window.Subtitle or (christmas and "W I N T E R" or ""), scale(0, .146), scale(.27, .032), white, 14, 2);
     subtitle.TextWrapped = true;
-    localize(subtitle);
+    if not Window.AutoGameTitle then localize(subtitle); end;
+    subtitle.AutoLocalize = false;
+    subtitle.TextTruncate = Enum.TextTruncate.AtEnd;
     library:Register(subtitle, { TextColor3 = "Highlight" });
     local heading = caption(root, "", UDim2.new(.27, 22, 0, 0), UDim2.new(.73, -195, .11, 0), white, 19, 2);
     heading.TextTruncate = Enum.TextTruncate.AtEnd;
@@ -3390,12 +3438,13 @@ function Library:CreateWindow(WINFO)
         end;
     end);
     function Window:SetSubtitle(value)
+        self.AutoGameTitle = false;
         self.Subtitle = value or "";
         subtitle.Text = self.Subtitle;
     end;
     local function fit_title()
         local available = math.max(80, width * .27 - 20);
-        local h = math.max(19, lines_height(subtitle.Text, 14, available));
+        local h = math.clamp(lines_height(subtitle.Text, 14, available), 19, 40);
         local header = math.max(87, 60 + h);
         subtitle.Size = UDim2.new(.27, -20, 0, h);
         subtitle.Position = offset(10, 54);
@@ -3405,6 +3454,14 @@ function Library:CreateWindow(WINFO)
     Left:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit_title);
     subtitle:GetPropertyChangedSignal("Text"):Connect(fit_title);
     fit_title();
+    if Window.AutoGameTitle then
+        task.spawn(function()
+            local title = game_title();
+            if closed or not Window.AutoGameTitle then return; end;
+            Window.Subtitle = title;
+            subtitle.Text = title;
+        end);
+    end;
     local function decorate_tab(row, title, index)
         local stroke = row:FindFirstChildOfClass("UIStroke");
         local padding = row:FindFirstChildOfClass("UIPadding");
