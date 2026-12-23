@@ -1,4 +1,4 @@
-local version = ...;
+local version, game_module = ...;
 local http = game:GetService("HttpService");
 local stable = "0a44096d559f8326b37873847a255fdaa7455d55";
 local function fetch(url, label, decode)
@@ -28,7 +28,7 @@ local function start()
     local root = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/";
     local run, reason = loadstring(fetch(root .. "test_base.luau", "test_base"));
     assert(run, "Buried: Invalid test_base. " .. tostring(reason));
-    return run(revision, fetch, notes);
+    return run(revision, fetch, notes, game_module);
 end;
 local ok, result = pcall(start);
 if not ok then

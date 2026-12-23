@@ -351,4 +351,4 @@ end;
 
 Call fade with a Frame and close_helpers when closing the UI.
 
-Game support uses game.GameId for profiles, UI settings, session and autoload. Places in one experience share these files. Unknown games use the universal tabs with their own folder. Registered experiences show only their configured tabs followed by Config and Account. Use tabs for experience-wide titles and places for per-place lists. An empty list means settings only. Main, Player, Visuals and Misc only run in universal mode.
+Game support uses game.GameId for profiles, UI settings, session and autoload. Places in one experience share these files. Unknown games use the universal tabs with their own folder. Main always opens first. Registered games add their own tabs before Config and Account. Player, Visuals and Misc only run in universal mode. Pass a table as the second argument to launch("Latest", game_module). Set game_id, title, tabs and optional places keyed by place ID. The mount(ui) function receives tabs, section, button, control, options, window and library. Return a cleanup function if needed.

@@ -9,7 +9,19 @@ local function get_revision()
     end);
     if ok and type(sha) == "string" and #sha == 40 and sha:match("^%x+$") then return sha; end;
 end;
-local revision, fetch, notes = ...;
+local revision, fetch, notes, game_module = ...;
+if game_module then
+    assert(type(game_module) == "table" and game_module.game_id == game.GameId, "Buried: wrong game for this script.");
+    local names = { main = true, config = true, account = true };
+    local function validate(titles)
+        for _, name in ipairs(titles or {}) do
+            assert(type(name) == "string" and name:match("%S") and not names[name:lower()], "Buried: invalid or duplicate tab.");
+            names[name:lower()] = true;
+        end;
+    end;
+    validate(game_module.tabs);
+    validate(game_module.places and game_module.places[game.PlaceId]);
+end;
 if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = get_revision(); end;
 local build_id = revision and revision:sub(1, 8) or "Unavailable";
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. (revision or "main") .. "/UI/";
@@ -77,8 +89,11 @@ local game_support = {
 local game_id = game.GameId or 0;
 local place_id = game.PlaceId or 0;
 local game_key = game_id > 0 and tostring(game_id) or ("place_" .. tostring(place_id));
-local support = game_support[game_id];
-local tab_names = support and table.clone(support.tabs) or { "Main", "Player", "Visuals", "Misc" };
+local support = game_module or game_support[game_id];
+local tab_names = { "Main" };
+for _, title in ipairs(support and (support.tabs or {}) or { "Player", "Visuals", "Misc" }) do
+    table.insert(tab_names, title);
+end;
 if support and support.places and support.places[place_id] then
     for _, title in ipairs(support.places[place_id]) do table.insert(tab_names, title); end;
 end;
@@ -141,7 +156,7 @@ local function update_summary(count, name)
     local mode = name and name ~= "" and ("Autoload: " .. name) or "Autoload off";
     summary.Text = tostring(count) .. "  ·  " .. mode;
 end;
-if not support then
+do
     local general = create_section(tabs.main, "General", "Left");
     local shortcuts = create_section(tabs.main, "Quick access", "Right");
     local banner = pane(general.UI, offset(0, 0), UDim2.new(1, 0, 0, 163), rgb(39, 23, 16), 0, 2, 6);
@@ -153,7 +168,7 @@ if not support then
     end;
     banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit_banner);
     fit_banner();
-    general:AddContent(banner, "Buried Test Base");
+    general:AddContent(banner, "Buried " .. (support and support.title or "Universal"));
     task.spawn(function()
         local asset = library:Artwork("banner");
         if not asset or not banner.Parent then return; end;
@@ -171,8 +186,11 @@ if not support then
     local profiles = create_section(tabs.main, "Profiles", "Left");
     summary = detail(profiles, "Saved profiles", "Checking…");
     create_button(profiles, "Manage profiles", function() tabs.config.Focus(); end);
-    for _, title in ipairs({ "Player", "Visuals", "Misc", "Config" }) do
-        create_button(shortcuts, title, function() tabs[string.lower(title)].Focus(); end);
+    for _, title in ipairs(tab_names) do
+        if title ~= "Main" and title ~= "Account" then
+            local target = tabs[title:lower()];
+            create_button(shortcuts, title, function() target.Focus(); end);
+        end;
     end;
     local session = create_section(tabs.main, "Session", "Right");
     fps_card = session:CreateStatCard({ Text = "Frame rate", Suffix = " FPS" });
@@ -623,6 +641,14 @@ local function control(section, key, title, default, limits, hint)
     end;
     return section:CreateToggle(info);
 end;
+local cleanup_game;
+if support and support.mount then
+    cleanup_game = support.mount({
+        window = window, library = library, tabs = tabs, options = options,
+        section = create_section, button = create_button, control = control,
+        folder = folder, valid_name = valid_name, ensure_folder = ensure_folder, store = store,
+    });
+end;
 local step, cleanup_universal;
 if not support then
     local players = game:GetService("Players");
@@ -759,6 +785,7 @@ function window:Exit()
     connection:Disconnect();
     if fps_connection then fps_connection:Disconnect(); end;
     run_action(flush);
+    if type(cleanup_game) == "function" then pcall(cleanup_game); cleanup_game = nil; end;
     if cleanup_universal then cleanup_universal(); end;
     original_exit(self);
 end;
