@@ -115,7 +115,18 @@ local image = right:CreateImageButton({
 
 ### Optional runtime helpers
 
-Use `library.Setup:Capabilities()` to check for available functions in Potassium or other supported environments. The boolean fields are `hui`, `clipboard`, `read`, `write` and `image`. A function can still fail when called.
+Use `library.Setup:Capabilities()` to check which functions are present. The boolean fields are `hui`, `clipboard`, `read`, `write`, `image`, `executor`, `focus` and `fps_cap`. Presence does not guarantee a successful call.
+
+| Helper | Result | Potassium API |
+| --- | --- | --- |
+| `setup:ExecutorInfo()` | Name and optional version | [identifyexecutor](https://docs.potassium.pro/api-reference/Miscellaneous%20Library/identifyexecutor) or `getexecutorname` |
+| `setup:IsActive()` | True when Roblox has focus, false when in the background | [isrbxactive](https://docs.potassium.pro/api-reference/Input%20Library/isrbxactive), `isgameactive` or `iswindowactive` |
+| `setup:GetFPSCap()` | Configured limit, independent of the current frame rate | [getfpscap](https://docs.potassium.pro/api-reference/Miscellaneous%20Library/getfpscap) |
+| `setup:CopyText(text)` | True on success, false and an error on failure | [setclipboard](https://docs.potassium.pro/api-reference/Miscellaneous%20Library/setclipboard) or `toclipboard` |
+| `setup:LocalImage(path)` | Asset URI for a workspace-relative image | [getcustomasset](https://docs.potassium.pro/api-reference/Instance%20Library/getcustomasset) |
+| `setup:MountGui(screen_ui)` | Mounts the main window with CoreGui as fallback | [gethui](https://docs.potassium.pro/api-reference/Instance%20Library/gethui) or `get_hidden_gui` |
+
+The lookup helpers return `nil` and an error if unavailable. Check `setup:IsActive() == false` to distinguish an unfocused window from an unavailable API.
 
 ~~~lua
 local setup = library.Setup;

@@ -21,10 +21,25 @@ function setup:Basics()
     return services;
 end;
 
+local function api_function(...)
+    for index = 1, select("#", ...) do
+        local candidate = select(index, ...);
+        if type(candidate) == "function" then return candidate; end;
+    end;
+    return nil;
+end;
+
+local function gui_api() return api_function(gethui, get_hidden_gui); end;
+local function clipboard_api() return api_function(setclipboard, toclipboard); end;
+local function executor_api() return api_function(identifyexecutor, getexecutorname); end;
+local function focus_api() return api_function(isrbxactive, isgameactive, iswindowactive); end;
+local function image_api() return api_function(getcustomasset, getsynasset); end;
+
 function setup:MountGui(screen_ui)
-    if type(gethui) == "function" then
+    local get_gui = gui_api();
+    if get_gui then
         local ok, err = pcall(function()
-            local parent = gethui();
+            local parent = get_gui();
             assert(typeof(parent) == "Instance", "Invalid UI container");
             screen_ui.Parent = parent;
         end);
@@ -107,20 +122,47 @@ local function normalize(path)
     return table.concat(parts, "/");
 end;
 
+function setup:ExecutorInfo()
+    local identify = executor_api();
+    if not identify then return nil, "Executor API unavailable"; end;
+    local ok, name, version = pcall(identify);
+    if not ok or type(name) ~= "string" or name == "" then return nil, "Executor lookup failed"; end;
+    return name, if type(version) == "string" then version else nil;
+end;
+
+function setup:IsActive()
+    local focused = focus_api();
+    if not focused then return nil, "Focus API unavailable"; end;
+    local ok, active = pcall(focused);
+    if not ok or type(active) ~= "boolean" then return nil, "Focus lookup failed"; end;
+    return active;
+end;
+
+function setup:GetFPSCap()
+    if type(getfpscap) ~= "function" then return nil, "FPS cap API unavailable"; end;
+    local ok, cap = pcall(getfpscap);
+    if not ok or type(cap) ~= "number" or not (cap >= 0 and cap < math.huge) then return nil, "Invalid FPS cap"; end;
+    return cap;
+end;
+
 function setup:Capabilities()
     return {
-        hui = type(gethui) == "function",
-        clipboard = type(setclipboard) == "function",
+        hui = gui_api() ~= nil,
+        clipboard = clipboard_api() ~= nil,
+        executor = executor_api() ~= nil,
+        focus = focus_api() ~= nil,
+        fps_cap = type(getfpscap) == "function",
         read = type(isfile) == "function" and type(readfile) == "function",
         write = type(writefile) == "function" and type(isfolder) == "function" and type(makefolder) == "function",
-        image = type(isfile) == "function" and (type(getcustomasset) == "function" or type(getsynasset) == "function"),
+        image = type(isfile) == "function" and image_api() ~= nil,
     };
 end;
 
 function setup:CopyText(text)
     if type(text) ~= "string" then return false, "Expected text"; end;
-    if type(setclipboard) ~= "function" then return false, "Clipboard unavailable"; end;
-    local ok, result = pcall(setclipboard, text);
+    local copy = clipboard_api();
+    if not copy then return false, "Clipboard unavailable"; end;
+    local ok, result = pcall(copy, text);
     if not ok or result == false then return false, "Clipboard write failed"; end;
     return true;
 end;
@@ -130,7 +172,7 @@ function setup:LocalImage(path)
         local file = normalize(path);
         local ext = file:lower():match("%.([a-z]+)$");
         if not file:match("^Buried/") or (ext ~= "png" and ext ~= "jpg" and ext ~= "jpeg") then return; end;
-        local resolve = if type(getcustomasset) == "function" then getcustomasset else getsynasset;
+        local resolve = image_api();
         if type(resolve) ~= "function" or type(isfile) ~= "function" or not isfile(file) then return; end;
         return resolve(file);
     end);

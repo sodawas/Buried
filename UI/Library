@@ -3118,16 +3118,16 @@ function Library:CreateWindow(WINFO)
     Window.rows = {};
     local previous_cap;
     local function update_cap(enabled)
-        if type(getfpscap) ~= "function" or type(setfpscap) ~= "function" then return; end;
+        if type(setfpscap) ~= "function" then return; end;
         if enabled and previous_cap == nil then
-            local ok, cap = pcall(getfpscap);
-            if ok and type(cap) == "number" and cap > 0 and cap < 2000 then
+            local cap = Setup:GetFPSCap();
+            if cap and cap > 0 and cap < 2000 then
                 local applied, result = pcall(setfpscap, 2000);
                 if applied and result ~= false then previous_cap = cap; end;
             end;
         elseif not enabled and previous_cap ~= nil then
-            local ok, current = pcall(getfpscap);
-            if not ok or current == 2000 then
+            local current = Setup:GetFPSCap();
+            if current == nil or current == 2000 then
                 local restored, result = pcall(setfpscap, previous_cap);
                 if not restored or result == false then warn("Buried could not restore FPS cap"); return; end;
             end;
