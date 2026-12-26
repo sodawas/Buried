@@ -150,6 +150,34 @@ detail(license, "Key status", account.status, rgb(102, 228, 158));
 detail(license, "Key expiry", account.expiry, gold);
 detail(license, "Activated date", account.activated);
 license:CreateLabel({ Text = "Demo values · No license service" });
+local function build_runtime_details()
+    local runtime = create_section(tabs.account, "Runtime", "Left");
+    local session = create_section(tabs.account, "Session", "Right");
+    local name, version = setup:ExecutorInfo();
+    detail(runtime, "Executor", name or "Unavailable");
+    detail(runtime, "Version", name and version and version ~= "" and version or "Unavailable");
+    local cap_label = detail(runtime, "FPS limit", "Unavailable");
+    local focus_label = detail(session, "Roblox window", "Unavailable");
+    local elapsed_label = detail(session, "Buried uptime", "00:00:00");
+    local started = os.clock();
+    local next_refresh = 0;
+    return function()
+        if not tabs.account.Focused or not library.ScreenUI.Enabled or not window.Root.Visible then
+            next_refresh = 0;
+            return;
+        end;
+        local now = os.clock();
+        if now < next_refresh then return; end;
+        next_refresh = now + 1;
+        local active = setup:IsActive();
+        local cap = setup:GetFPSCap();
+        focus_label.Text = if active == nil then "Unavailable" elseif active then "Focused" else "Background";
+        cap_label.Text = if cap then tostring(cap) .. " FPS" else "Unavailable";
+        elapsed_label.Text = setup:FormatDuration(now - started);
+    end;
+end;
+local update_runtime = build_runtime_details();
+
 local fps_card, summary;
 local function update_summary(count, name)
     if not summary then return; end;
@@ -768,6 +796,7 @@ local function autosave_tick(dt)
 end;
 local connection = run_service.Heartbeat:Connect(function(dt)
     autosave_tick(dt);
+    update_runtime();
     if step then step(dt); end;
 end);
 local fps_connection = fps_card and run_service.RenderStepped:Connect(function(dt)

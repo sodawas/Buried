@@ -365,6 +365,38 @@ Test Base opens at 860 × 580. The sidebar shows the first eight characters of t
 
 ## Manager helpers
 
+The Account tab shows the executor name and version under Runtime. The FPS limit, Roblox window focus and Buried uptime refresh once per second while the tab is visible. Missing runtime APIs show "Unavailable". Uptime starts when Buried builds the account panel.
+
+### Standalone utilities
+
+These methods work through `library.Setup` or the table returned by [UI/Manager](../UI/Manager) without creating a window.
+
+| Method | Behavior |
+| --- | --- |
+| `setup:FormatDuration(seconds)` | Formats nonnegative seconds as HH:MM:SS. Hours continue past 24. |
+| `setup:GetPath(root, ...)` | Looks up nested table keys and numeric indices. Missing paths return nil. A stored false is preserved. |
+| `setup:DeepCopy(value)` | Copies plain tables, including cycles, shared references and table keys. Metatables are omitted. Instances remain references. |
+| `setup:WaitUntil(predicate, timeout, interval)` | Checks immediately, then every 0.1 seconds by default. Returns the first truthy value or nil and "Timeout" after 10 seconds by default. Predicate errors propagate. |
+| `setup:Retry(callback, attempts, interval)` | Calls the callback with a 1-based attempt number. Retries thrown errors only, with 3 attempts and 0.5 seconds between attempts by default. Returns true and all results, or false and the last error. |
+
+~~~lua
+local setup = library.Setup;
+local defaults = { audio = { enabled = false } };
+local profile = setup:DeepCopy(defaults);
+print(setup:GetPath(profile, "audio", "enabled")); -- false
+print(setup:FormatDuration(3661)); -- 01:01:01
+
+local player = setup:WaitUntil(function()
+    return game:GetService("Players").LocalPlayer;
+end, 5);
+
+local ok, result = setup:Retry(function()
+    return assert(setup:File():ReadJSON("Buried/settings.json"));
+end, 2, 1);
+~~~
+
+### Events and timing
+
 Signal creates a local event. Connect returns a connection. Once runs only on the next fire. Give the signal to a Maid to release all listeners.
 
 Tween starts immediately and returns a Roblox Tween. Duration is in seconds. The optional fourth and fifth arguments are easing style and direction. Defaults are Quad and Out.

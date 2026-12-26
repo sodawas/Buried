@@ -266,6 +266,62 @@ local function seconds(value)
     return value;
 end;
 
+function setup:FormatDuration(duration)
+    local total = math.floor(seconds(duration));
+    return string.format("%02d:%02d:%02d", math.floor(total / 3600), math.floor(total / 60) % 60, total % 60);
+end;
+
+function setup:GetPath(root, ...)
+    local value = root;
+    for index = 1, select("#", ...) do
+        if type(value) ~= "table" then return nil; end;
+        local key = select(index, ...);
+        value = value[key];
+    end;
+    return value;
+end;
+
+function setup:DeepCopy(value)
+    local seen = {};
+    local function copy(item)
+        if type(item) ~= "table" then return item; end;
+        if seen[item] then return seen[item]; end;
+        local result = {};
+        seen[item] = result;
+        for key, child in next, item do
+            result[copy(key)] = copy(child);
+        end;
+        return result;
+    end;
+    return copy(value);
+end;
+
+function setup:WaitUntil(predicate, timeout, interval)
+    assert(type(predicate) == "function", "WaitUntil requires a predicate");
+    local deadline = os.clock() + seconds(timeout or 10);
+    local delay = seconds(interval or .1);
+    assert(delay > 0, "Interval must be positive");
+    while true do
+        local result = predicate();
+        if result then return result; end;
+        local remaining = deadline - os.clock();
+        if remaining <= 0 then return nil, "Timeout"; end;
+        task.wait(math.min(delay, remaining));
+    end;
+end;
+
+function setup:Retry(callback, attempts, interval)
+    assert(type(callback) == "function", "Retry requires a callback");
+    local count = attempts or 3;
+    assert(type(count) == "number" and count >= 1 and count % 1 == 0, "Expected a positive attempt count");
+    local delay = seconds(interval or .5);
+    for attempt = 1, count do
+        local results = table.pack(pcall(callback, attempt));
+        if results[1] or attempt == count then return table.unpack(results, 1, results.n); end;
+        task.wait(delay);
+    end;
+end;
+
 function setup:Signal()
     local event = Instance.new("BindableEvent");
     local signal = {};
