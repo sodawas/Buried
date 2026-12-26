@@ -26,8 +26,19 @@ local function start()
     end;
     assert(type(revision) == "string" and #revision == 40 and revision:match("^%x+$"), "Buried: Use Latest, Stable or a full 40-character commit ID.");
     local root = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/";
-    local run, reason = loadstring(fetch(root .. "test_base.luau", "test_base"));
-    assert(run, "Buried: Invalid test_base. " .. tostring(reason));
+    local path = if revision == stable then "test_base.luau" else "Core/main.luau";
+    local source;
+    if version and version ~= "Latest" and revision ~= stable then
+        -- Older pinned revisions kept the entry point at the repository root.
+        local ok, body = pcall(fetch, root .. path, path);
+        if ok then
+            source = body;
+        else
+            path = "test_base.luau";
+        end;
+    end;
+    local run, reason = loadstring(source or fetch(root .. path, path));
+    assert(run, "Buried: Invalid " .. path .. ". " .. tostring(reason));
     return run(revision, fetch, notes, game_module);
 end;
 local ok, result = pcall(start);

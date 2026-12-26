@@ -14,7 +14,7 @@
 -- Artwork needs local PNG file access and a custom asset loader.
 -- A text title is used when images cannot load.
 
--- Open Examples/example.luau for an interactive gallery. Use test_base.luau for a project with named
+-- Open Examples/example.luau for an interactive gallery. Use Core/main.luau for a project with named
 -- profiles. Both files load UI/Library, which loads UI/Manager. For a single commented file in VS
 -- Code, open Docs/Buried-Docs.luau.
 

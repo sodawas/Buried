@@ -4,7 +4,7 @@
 
 ## Quick start
 
-Open [example.luau](../Examples/example.luau) for an interactive gallery. Use [test_base.luau](../test_base.luau) for a project with named profiles. Both files load [UI/Library](../UI/Library), which loads [UI/Manager](../UI/Manager). For a single commented file in VS Code, open [Buried-Docs.luau](Buried-Docs.luau).
+Open [example.luau](../Examples/example.luau) for an interactive gallery. Use [Core/main.luau](../Core/main.luau) for a project with named profiles. Both files load [UI/Library](../UI/Library), which loads [UI/Manager](../UI/Manager). For a single commented file in VS Code, open [Buried-Docs.luau](Buried-Docs.luau).
 
 The demos require a Luau environment with Roblox UI services, CoreGui access, game:HttpGet and loadstring. Profiles also require local file operations. A standard Studio LocalScript does not provide all these capabilities. Review remote code before running it. Files on main can change.
 
@@ -237,7 +237,8 @@ Open the Config tab in the test base.
 8. Save UI settings stores the theme, custom colors, menu key, favorites and preferences in Buried/Games/<GameId>/interface.dat. It loads on startup independently of profiles. Reset Menu restores Default and RightShift.
 9. Auto-save is always enabled. Every second and on exit, changed UI settings and feature values are saved separately. Without an active profile, session.dat stores the unnamed session and restores it when Autoload is off. Create, Save and Load set the active profile. Selecting a name alone does not switch profiles. Saved profiles sorts by name and displays three entries per page. Theme is the palette at the last save. Loading features leaves the shared UI theme unchanged. Main shows up to 24 one-second FPS samples while visible.
 
-Loader
+### Loader
+
 Use the following code with Latest, Stable or a full commit ID. Latest resolves main. Stable uses a fixed revision. Network requests retry up to three times. The first launch after a build change shows the commit message if available. The initial loader download requires GitHub access.
 
 ~~~lua
