@@ -14,9 +14,9 @@
 -- Artwork needs local PNG file access and a custom asset loader.
 -- A text title is used when images cannot load.
 
--- Open example.luau for an interactive gallery. Use test_base.luau for a project with named
+-- Open Examples/example.luau for an interactive gallery. Use test_base.luau for a project with named
 -- profiles. Both files load UI/Library, which loads UI/Manager. For a single commented file in VS
--- Code, open Buried-Docs.luau.
+-- Code, open Docs/Buried-Docs.luau.
 
 -- The demos require a Luau environment with Roblox UI services, CoreGui access, game:HttpGet and
 -- loadstring. Profiles also require local file operations. A standard Studio LocalScript does not

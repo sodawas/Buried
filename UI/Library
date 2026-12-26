@@ -9,7 +9,6 @@ local Mouse = services.mouse;
 local UserInputService = services.input;
 local TweenService = services.tween;
 local RunService = services.run;
-local CoreGui = services.gui;
 
 local RGB = Color3.fromRGB;
 local Library = {
@@ -2524,9 +2523,9 @@ end,
 for name, factory in pairs(widgets) do SubFunctions[name] = factory; end;
 
 local ScreenUI = Library.Create("ScreenGui", {
-    Parent = CoreGui,
     ZIndexBehavior = Enum.ZIndexBehavior.Global,
 });
+Setup:MountGui(ScreenUI);
 
 getgenv().tslib = Library;
 Library.ScreenUI = ScreenUI;
@@ -2761,7 +2760,7 @@ function Library:Artwork(name)
     local ok, asset = pcall(function()
         local file = "buried_" .. name .. "_v1.png";
         if not isfile or not isfile(file) then
-            local data = game:HttpGet(repo .. name .. ".png");
+            local data = game:HttpGet(repo .. "Assets/" .. name .. ".png");
             if data:sub(1, 8) ~= "\137PNG\r\n\26\n" or data:sub(-8, -5) ~= "IEND" then return nil; end;
             writefile(file, data);
         end;

@@ -4,7 +4,7 @@
 
 ## Quick start
 
-Open [example.luau](example.luau) for an interactive gallery. Use [test_base.luau](test_base.luau) for a project with named profiles. Both files load [UI/Library](UI/Library), which loads [UI/Manager](UI/Manager). For a single commented file in VS Code, open [Buried-Docs.luau](Buried-Docs.luau).
+Open [example.luau](../Examples/example.luau) for an interactive gallery. Use [test_base.luau](../test_base.luau) for a project with named profiles. Both files load [UI/Library](../UI/Library), which loads [UI/Manager](../UI/Manager). For a single commented file in VS Code, open [Buried-Docs.luau](Buried-Docs.luau).
 
 The demos require a Luau environment with Roblox UI services, CoreGui access, game:HttpGet and loadstring. Profiles also require local file operations. A standard Studio LocalScript does not provide all these capabilities. Review remote code before running it. Files on main can change.
 

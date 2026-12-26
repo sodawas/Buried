@@ -21,6 +21,19 @@ function setup:Basics()
     return services;
 end;
 
+function setup:MountGui(screen_ui)
+    if type(gethui) == "function" then
+        local ok, err = pcall(function()
+            local parent = gethui();
+            assert(typeof(parent) == "Instance", "Invalid UI container");
+            screen_ui.Parent = parent;
+        end);
+        if ok then return; end;
+        warn("Buried · using CoreGui", err);
+    end;
+    screen_ui.Parent = self:Basics().gui;
+end;
+
 function setup:InputRecorder()
     self:Basics();
     return input;
