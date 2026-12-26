@@ -820,6 +820,127 @@ end;
 
 local SubFunctions = {};
 
+function SubFunctions:CreateBadge(info)
+    local row = ui_row(self, info.Text or "Status", 34);
+    local title = ui_text(row, info.Text or "Status", 5, 0, -126, 34, 14);
+    local pill = Library.Create("Frame", {
+        Parent = row, Position = UDim2.new(1, -116, 0, 4), Size = UDim2.fromOffset(112, 26),
+        ZIndex = row.ZIndex + 1,
+    }, { BackgroundColor3 = "Tone" });
+    Library:ApplyCorner(pill, 13);
+    local dot = Library.Create("Frame", {
+        Parent = pill, Position = UDim2.fromOffset(10, 9), Size = UDim2.fromOffset(8, 8),
+        ZIndex = pill.ZIndex + 1,
+    });
+    Library:ApplyCorner(dot, 4);
+    local label = ui_text(pill, "", 25, 0, -32, 26, 14);
+    localize(title);
+    localize(label);
+    local badge = {};
+    function badge:SetColor(color)
+        assert(typeof(color) == "Color3", "Expected Color3");
+        self.Color, dot.BackgroundColor3 = color, color;
+    end;
+    function badge:SetValue(value, color)
+        self.Value = tostring(value);
+        label.Text = self.Value;
+        if color then self:SetColor(color); end;
+    end;
+    function badge:ChangeText(text)
+        title.Text = text;
+        info.Text = text;
+    end;
+    badge:SetValue(if info.Default == nil then "Ready" else info.Default, info.Color or RGB(102, 213, 160));
+    return badge;
+end;
+
+function SubFunctions:CreateImageButton(info)
+    local row = ui_row(self, info.Text or "Image", math.clamp(tonumber(info.Height) or 84, 40, 260));
+    local image = Library.Create("ImageButton", {
+        Parent = row, Size = UDim2.fromScale(1, 1), ScaleType = Enum.ScaleType.Fit,
+        ZIndex = row.ZIndex + 1, AutoButtonColor = true,
+    }, { BackgroundColor3 = "Tone" });
+    Library:ApplyCorner(image, 7);
+    local caption = ui_text(image, info.Text or "", 0, 0, 0, 24, 14);
+    caption.Position = UDim2.new(0, 0, 1, -24);
+    caption.TextXAlignment = Enum.TextXAlignment.Center;
+    caption.BackgroundColor3 = RGB(0, 0, 0);
+    caption.BackgroundTransparency = .32;
+    caption.TextColor3 = RGB(255, 255, 255);
+    caption.Visible = caption.Text ~= "";
+    localize(caption);
+    local button = {};
+    function button:SetImage(value)
+        local uri = tostring(value or "");
+        if uri:match("^%d+$") then uri = "rbxassetid://" .. uri; end;
+        image.Image = uri;
+        self.Image = uri;
+    end;
+    function button:ChangeText(value)
+        caption.Text = value;
+        caption.Visible = value ~= "";
+    end;
+    function button:Fire()
+        if info.Callback then task.spawn(info.Callback); end;
+    end;
+    button:SetImage(info.Image);
+    image.Activated:Connect(function() button:Fire(); end);
+    return button;
+end;
+
+function SubFunctions:CreateConfirm(info)
+    local text = info.Text or "Confirm";
+    local row = ui_row(self, text, 34);
+    local trigger = ui_button(row, text, UDim2.fromOffset(0, 0), UDim2.fromScale(1, 1));
+    localize(trigger);
+    local dialog, overlay = {}, nil;
+    local function close()
+        if active_popup == close then active_popup = nil; end;
+        if overlay then
+            local old = overlay;
+            overlay = nil;
+            old:Destroy();
+        end;
+    end;
+    function dialog:Close() close(); end;
+    function dialog:Open()
+        if overlay or closed or not row.Parent then return; end;
+        dismiss_popup();
+        active_popup = close;
+        local backdrop = Library.Create("TextButton", {
+            Parent = Library.ScreenUI, Text = "", AutoButtonColor = false, Active = true,
+            BackgroundColor3 = RGB(0, 0, 0), BackgroundTransparency = .4,
+            Size = UDim2.fromScale(1, 1), ZIndex = 4000,
+        });
+        overlay = backdrop;
+        local panel = Library.Create("Frame", {
+            Parent = backdrop, Active = true, AnchorPoint = Vector2.new(.5, .5),
+            Position = UDim2.fromScale(.5, .5), Size = UDim2.new(1, -32, 0, 190), ZIndex = 4001,
+        }, { BackgroundColor3 = "Background" });
+        Library.Create("UISizeConstraint", { Parent = panel, MaxSize = Vector2.new(396, 190) });
+        Library:ApplyCorner(panel, 12);
+        Library:ApplyStroke(panel, "Accent1", 1, "Round");
+        local title = ui_text(panel, info.Title or text, 18, 12, -36, 30, 18);
+        local body = ui_text(panel, info.Message or "Continue?", 18, 46, -36, 78, 14, "Subtext");
+        body.TextWrapped = true;
+        body.TextYAlignment = Enum.TextYAlignment.Top;
+        local cancel = ui_button(panel, info.CancelText or "Cancel", UDim2.new(0, 16, 1, -52), UDim2.new(.5, -21, 0, 36));
+        local confirm = ui_button(panel, info.ConfirmText or "Confirm", UDim2.new(.5, 5, 1, -52), UDim2.new(.5, -21, 0, 36), "Highlight");
+        for _, item in ipairs({ title, body, cancel, confirm }) do localize(item); end;
+        local function finish(callback)
+            if overlay ~= backdrop then return; end;
+            close();
+            if callback then task.spawn(callback); end;
+        end;
+        cancel.Activated:Connect(function() finish(info.OnCancel); end);
+        confirm.Activated:Connect(function() finish(info.Callback); end);
+        backdrop.Activated:Connect(function() finish(info.OnCancel); end);
+    end;
+    trigger.Activated:Connect(function() dialog:Open(); end);
+    row.Destroying:Connect(close);
+    return dialog;
+end;
+
 function SubFunctions:CreateSegments(info)
     local options = info.Choices;
     assert(#options > 0, "Choices must contain at least one entry");

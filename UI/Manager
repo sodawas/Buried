@@ -95,7 +95,7 @@ function setup:File()
 end;
 
 local function normalize(path)
-    assert(type(path) == "string" and not path:find("[:%c]"), "Expected a relative path");
+    assert(type(path) == "string" and not path:find("[:%c]") and not path:match("^[/\\]"), "Expected a relative path");
     local parts = {};
     for part in path:gsub("\\", "/"):gmatch("[^/]+") do
         if part ~= "." then
@@ -105,6 +105,37 @@ local function normalize(path)
     end;
     assert(#parts > 0, "Empty path");
     return table.concat(parts, "/");
+end;
+
+function setup:Capabilities()
+    return {
+        hui = type(gethui) == "function",
+        clipboard = type(setclipboard) == "function",
+        read = type(isfile) == "function" and type(readfile) == "function",
+        write = type(writefile) == "function" and type(isfolder) == "function" and type(makefolder) == "function",
+        image = type(isfile) == "function" and (type(getcustomasset) == "function" or type(getsynasset) == "function"),
+    };
+end;
+
+function setup:CopyText(text)
+    if type(text) ~= "string" then return false, "Expected text"; end;
+    if type(setclipboard) ~= "function" then return false, "Clipboard unavailable"; end;
+    local ok, result = pcall(setclipboard, text);
+    if not ok or result == false then return false, "Clipboard write failed"; end;
+    return true;
+end;
+
+function setup:LocalImage(path)
+    local ok, result = pcall(function()
+        local file = normalize(path);
+        local ext = file:lower():match("%.([a-z]+)$");
+        if not file:match("^Buried/") or (ext ~= "png" and ext ~= "jpg" and ext ~= "jpeg") then return; end;
+        local resolve = if type(getcustomasset) == "function" then getcustomasset else getsynasset;
+        if type(resolve) ~= "function" or type(isfile) ~= "function" or not isfile(file) then return; end;
+        return resolve(file);
+    end);
+    if ok and type(result) == "string" and result ~= "" then return result; end;
+    return nil, "Expected an available PNG or JPEG under Buried/";
 end;
 
 function files:CreateFolder(path)

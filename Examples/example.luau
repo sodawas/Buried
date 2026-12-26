@@ -26,11 +26,26 @@ local function report(message)
     table.insert(entries, log:AddEntry(message));
 end;
 
-activity:CreateButton({
+activity:CreateConfirm({
     Text = "Clear log",
+    Message = "Remove all entries from the activity log?",
+    ConfirmText = "Clear",
     Callback = function()
         log:Clear();
         table.clear(entries);
+    end,
+});
+
+local badge = activity:CreateBadge({ Text = "Gallery", Default = "Ready" });
+local clicks = 0;
+activity:CreateImageButton({
+    Text = "Test image button",
+    Image = library:Artwork("banner") or "rbxasset://textures/ui/GuiImagePlaceholder.png",
+    Height = 90,
+    Callback = function()
+        clicks += 1;
+        badge:SetValue("Clicks " .. clicks, Color3.fromRGB(155, 175, 255));
+        report("Image clicked");
     end,
 });
 

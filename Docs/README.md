@@ -74,6 +74,9 @@ These examples share the starter's variables. In the Markdown examples, insert a
 
 | Method | Configuration | Common operation |
 | --- | --- | --- |
+| CreateConfirm | Text, Message, ConfirmText, CancelText, Callback, OnCancel | Open or close a confirmation dialog. |
+| CreateBadge | Text, Default, Color | Update a short status and its dot. |
+| CreateImageButton | Text, Image, Height, Callback | Replace the image or caption. |
 | CreateLabel | Text and optional Alignment | `status:ChangeText("Ready")` |
 | CreateButton | Text and Callback | Run an action on click. |
 | CreateToggle | Boolean Default and optional Subtext | `toggle:SetValue(true)` |
@@ -86,6 +89,48 @@ These examples share the starter's variables. In the Markdown examples, insert a
 | CreateProgress | Percentage from 0 to 100 | `meter:SetValue(80)` |
 | CreateColorPicker | Color3 default | `picker:SetValue(Color3.fromRGB(90, 160, 255))` |
 | CreateLog | Height in Size and initial entries in Default | AddEntry, RemoveEntry and Clear |
+
+### Confirmation, status and images
+
+~~~lua
+local badge = right:CreateBadge({ Text = "Changes", Default = "Saved" });
+local reset = right:CreateConfirm({
+    Text = "Reset preview",
+    Message = "Discard the preview changes?",
+    ConfirmText = "Reset",
+    CancelText = "Keep",
+    Callback = function() badge:SetValue("Reset", Color3.fromRGB(99, 215, 160)); end,
+});
+local image = right:CreateImageButton({
+    Text = "Edit preview",
+    Height = 84,
+    Image = library:Artwork("banner") or "",
+    Callback = function() badge:SetValue("Edited", Color3.fromRGB(255, 195, 86)); end,
+});
+~~~
+
+- `reset:Open()` opens the same dialog as the row. Only confirmation runs `Callback`. Cancel and a backdrop click call the optional `OnCancel`. Escape and `reset:Close()` dismiss silently.
+- `badge:ChangeText(text)` updates the left title. Use `badge:SetColor(color)` for the dot and `badge:SetValue(value, color)` for the status. Keep values short.
+- `image:SetImage(id)` accepts numeric asset IDs and Roblox image URIs. Use `image:ChangeText(text)` for the caption or `image:Fire()` to run the callback.
+
+### Optional runtime helpers
+
+Use `library.Setup:Capabilities()` to check for available functions in Potassium or other supported environments. The boolean fields are `hui`, `clipboard`, `read`, `write` and `image`. A function can still fail when called.
+
+~~~lua
+local setup = library.Setup;
+local asset, reason = setup:LocalImage("Buried/Images/banner.png");
+if asset then image:SetImage(asset); else warn(reason); end;
+right:CreateButton({
+    Text = "Copy status",
+    Callback = function()
+        local ok, err = setup:CopyText(badge.Value);
+        if not ok then warn(err); end;
+    end,
+});
+~~~
+
+Local images must be existing PNG or JPEG files under `Buried/`. The helper checks the relative path and extension. It does not inspect the file contents. Clipboard access only writes the supplied string.
 
 ### Input and notifications
 

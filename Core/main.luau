@@ -528,7 +528,7 @@ config_button(transfer, "Export JSON", function(name)
     if support then values.saved_theme = library.Theme; end;
     local raw = http_service:JSONEncode(values);
     json_input:SetValue(raw);
-    if setclipboard and pcall(setclipboard, raw) then return "Copied saved profile to clipboard."; end;
+    if setup:CopyText(raw) then return "Copied saved profile to clipboard."; end;
     return "Select and copy the JSON field.";
 end, true);
 config_button(transfer, "Import JSON", function(_, target)
