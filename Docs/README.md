@@ -367,6 +367,45 @@ Test Base opens at 860 × 580. The sidebar shows the first eight characters of t
 
 The Account tab shows the executor name and version under Runtime. The FPS limit, Roblox window focus and Buried uptime refresh once per second while the tab is visible. Missing runtime APIs show "Unavailable". Uptime starts when Buried builds the account panel.
 
+### Files, validation and reporting
+
+Use `local setup = library.Setup;`. The following helpers also work on the standalone manager.
+
+| Method | Behavior |
+| --- | --- |
+| `ValidatePath(path)` | Normalizes a relative path under `Buried/` and rejects traversal and reserved device names. This is a string check, not filesystem isolation. |
+| `AppendFile(path, text)` | Creates or appends to a file. Returns a success flag. |
+| `BackupConfig(path)` | Copies the file to `.bak`, reads it back and returns the backup path. The profile writer stops if verification fails. |
+| `SafeJSON(raw, limit)` | Decodes JSON with a default 64 KiB limit and 2 MiB maximum. Returns nil and an error for invalid input or JSON null. |
+| `ValidateConfig(data, rules)` | Returns known fields and whether any matched. Each rule has a default and optional integer limits. Invalid values return nil and an error. |
+| `LoadAsset(path)` | Resolves a workspace PNG, JPEG, MP3, OGG or WAV under `Buried/`. Only the path and extension are checked. |
+| `ErrorReport(component, reason)` | Appends UTC time and two category codes to `Buried/Logs/errors.log`. Supply fixed codes such as `profile` and `invalid_json`. Never pass secrets or user data. |
+
+### Optional Potassium module
+
+The library loads [Potassium.luau](../Helpers/Potassium.luau) at the same revision. If the download fails, the core UI remains available. When using the manager alone, call the module's returned installer with the manager and revision. Functions below are opt-in. The module does not automatically send reports or change client settings.
+
+| Methods | Behavior |
+| --- | --- |
+| `Compress(data)`, `Decompress(packed, original_length)` | LZ4 compression returns bytes and the original length. Keep both. Maximum output size is 2 MiB. |
+| `EncodeBase64(data)`, `DecodeBase64(text)` | Convert between binary data and text. Neither operation provides confidentiality. |
+| `Console()`, `ConsoleTitle(title)`, `ConsoleClear()`, `ConsoleInput()`, `ConsoleDestroy()` | Manage the console. Input waits for a response. |
+| `MessageBox(text, title, flags)`, `CopyModel(data)` | Open a native prompt or copy valid Studio model data. Use CopyText for plain text. |
+| `Regex(pattern)`, `RegexEscape(text)` | Compile a pattern or escape a literal string. |
+| `SetFPSCap(cap)`, `OnFocusChanged(callback)` | Set an integer limit from 1 to 2000 or subscribe to focus changes. Disconnect the returned connection when done. |
+| `HttpRequest(options)` | Sends caller-provided HTTPS request options. Use trusted URLs only. |
+| `SafeRequest(url, hosts)`, `GetJSON(url, hosts)` | GET with an exact initial hostname allowlist, 2xx check and a 2 MiB body check after download. The underlying client controls redirects. Use trusted endpoints only. |
+| `CheckUpdates()` | Queries GitHub for the main commit. Returns latest, current and, when pinned, changed. Does not install code. |
+
+~~~lua
+local setup = library.Setup;
+local hosts = { ["api.github.com"] = true };
+if setup.GetJSON and setup:Capabilities().http then
+    local repo, err = setup:GetJSON("https://api.github.com/repos/sodawas/Buried", hosts);
+    if repo then print(repo.full_name); else warn(err); end;
+end;
+~~~
+
 ### Standalone utilities
 
 These methods work through `library.Setup` or the table returned by [UI/Manager](../UI/Manager) without creating a window.

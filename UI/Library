@@ -2,6 +2,16 @@ local revision, fetch = ...;
 if type(revision) ~= "string" or #revision ~= 40 or not revision:match("^%x+$") then revision = "main"; end;
 local repo = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/UI/";
 local Setup = assert(loadstring(fetch and fetch(repo .. "Manager", "Manager") or game:HttpGet(repo .. "Manager")))();
+do
+    local ok, err = pcall(function()
+        local url = "https://raw.githubusercontent.com/sodawas/Buried/" .. revision .. "/Helpers/Potassium.luau";
+        local source = if fetch then fetch(url, "Potassium helpers") else game:HttpGet(url);
+        local install = assert(loadstring(source))();
+        install(Setup, revision);
+    end);
+    if not ok then warn("Buried optional helpers unavailable", err); end;
+end;
+
 local InputService = Setup:InputRecorder();
 local FileService = Setup:File();
 local services = Setup:Basics();

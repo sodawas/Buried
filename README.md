@@ -16,5 +16,6 @@ The [loader](loader.luau) accepts `Latest`, `Stable` or a full commit ID. `Lates
 | --- | --- |
 | [Core](Core/main.luau) | Window setup, game modules and profile management |
 | [UI](UI/) | [Library](UI/Library), [Manager](UI/Manager) and [artwork](UI/Assets/) |
+| [Helpers](Helpers/) | Optional Potassium integrations for files, console, codecs and network requests |
 | [Examples](Examples/) | Launcher and interactive control gallery |
 | [Docs](Docs/) | User guide and annotated Luau examples |

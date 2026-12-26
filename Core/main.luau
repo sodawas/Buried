@@ -335,7 +335,7 @@ local function store(path, raw)
     ensure_folder();
     local previous = isfile(path) and readfile(path);
     if previous == raw then return; end;
-    if previous then writefile(path .. ".bak", previous); end;
+    if previous then assert(setup:BackupConfig(path)); end;
     writefile(path, raw);
     assert(readfile(path) == raw, "File verification failed");
 end;
@@ -354,18 +354,11 @@ local function snapshot(interface)
     return http_service:JSONEncode(data);
 end;
 local function parse_profile(raw)
-    if type(raw) ~= "string" or #raw > 65536 then return; end;
-    local ok, data = pcall(http_service.JSONDecode, http_service, raw);
-    if not ok or type(data) ~= "table" then return; end;
+    local data = setup:SafeJSON(raw);
+    if type(data) ~= "table" then return; end;
     if data.menu_theme == "Christmas" then data.menu_theme = "Christmas 2026"; end;
-    local values, found = {}, false;
-    for key, rule in pairs(rules) do
-        local value = data[key];
-        if value == nil then value = rule.default; else found = true; end;
-        if type(value) ~= type(rule.default) then return; end;
-        if rule.limits and not (value >= rule.limits[1] and value <= rule.limits[2] and value % 1 == 0) then return; end;
-        values[key] = value;
-    end;
+    local values, found = setup:ValidateConfig(data, rules);
+    if not values then return; end;
     if support and not next(rules) and (type(data.saved_theme) == "string" or type(data.menu_theme) == "string") then return values; end;
     if found or (library.Themes[data.menu_theme] and type(data.menu_key) == "string") then return values; end;
 end;

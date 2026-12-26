@@ -152,6 +152,10 @@ function setup:Capabilities()
         executor = executor_api() ~= nil,
         focus = focus_api() ~= nil,
         fps_cap = type(getfpscap) == "function",
+        console = type(rconsolecreate) == "function",
+        http = type(request) == "function",
+        append = type(appendfile) == "function",
+        regex = Regex ~= nil and type(Regex.new) == "function",
         read = type(isfile) == "function" and type(readfile) == "function",
         write = type(writefile) == "function" and type(isfolder) == "function" and type(makefolder) == "function",
         image = type(isfile) == "function" and image_api() ~= nil,
@@ -167,17 +171,94 @@ function setup:CopyText(text)
     return true;
 end;
 
-function setup:LocalImage(path)
+function setup:ValidatePath(path)
+    local ok, file = pcall(normalize, path);
+    if not ok or not file:match("^Buried/") or file:find('[<>|"*?]') then return nil, "Invalid Buried path"; end;
+    for part in file:gmatch("[^/]+") do
+        local base = part:lower():match("^[^.]*");
+        if base == "con" or base == "prn" or base == "aux" or base == "nul"
+            or base:match("^com%d$") or base:match("^lpt%d$") then return nil, "Reserved name"; end;
+    end;
+    return file;
+end;
+
+function setup:AppendFile(path, text)
+    local file, err = self:ValidatePath(path);
+    if not file then return false, err; end;
+    if type(text) ~= "string" then return false, "Expected text"; end;
+    local ok, reason = pcall(function()
+        if isfile(file) then appendfile(file, text); else files:Write(file, text); end;
+    end);
+    if not ok then return false, tostring(reason); end;
+    return true;
+end;
+
+function setup:ErrorReport(component, reason)
+    -- Only log caller-chosen category codes. Never serialize the raw error.
+    local function code(value)
+        if type(value) == "string" and #value <= 40 and value:match("^[%w_%-]+$") then return value; end;
+        return "unknown";
+    end;
+    local line = string.format("%s [%s] %s\n", os.date("!%Y-%m-%dT%H:%M:%SZ"), code(component), code(reason));
+    return self:AppendFile("Buried/Logs/errors.log", line);
+end;
+
+function setup:BackupConfig(path)
+    local file, err = self:ValidatePath(path);
+    if not file then return nil, err; end;
     local ok, result = pcall(function()
-        local file = normalize(path);
-        local ext = file:lower():match("%.([a-z]+)$");
-        if not file:match("^Buried/") or (ext ~= "png" and ext ~= "jpg" and ext ~= "jpeg") then return; end;
+        local data = readfile(file);
+        local backup = file .. ".bak";
+        writefile(backup, data);
+        assert(readfile(backup) == data, "Backup verification failed");
+        return backup;
+    end);
+    if not ok then return nil, tostring(result); end;
+    return result;
+end;
+
+function setup:SafeJSON(raw, limit)
+    limit = limit or 65536;
+    if type(raw) ~= "string" or type(limit) ~= "number" or not (#raw <= limit and limit <= 2097152) then
+        return nil, "Invalid or oversized JSON";
+    end;
+    local ok, value = pcall(function() return game:GetService("HttpService"):JSONDecode(raw); end);
+    if not ok or value == nil then return nil, "Invalid or null JSON"; end;
+    return value;
+end;
+
+function setup:ValidateConfig(data, rules)
+    if type(data) ~= "table" or type(rules) ~= "table" then return nil, "Expected config and rules"; end;
+    local values, found = {}, false;
+    for key, rule in pairs(rules) do
+        local value = data[key];
+        if value == nil then value = rule.default; else found = true; end;
+        if type(value) ~= type(rule.default) then return nil, "Wrong type for " .. key; end;
+        if rule.limits and not (type(value) == "number" and value >= rule.limits[1] and value <= rule.limits[2] and value % 1 == 0) then
+            return nil, "Out of range for " .. key;
+        end;
+        values[key] = value;
+    end;
+    return values, found;
+end;
+
+function setup:LoadAsset(path, kind)
+    local ok, result = pcall(function()
+        local file = assert(self:ValidatePath(path));
+        local ext = file:lower():match("%.([a-z0-9]+)$");
+        local image = ext == "png" or ext == "jpg" or ext == "jpeg";
+        local audio = ext == "mp3" or ext == "ogg" or ext == "wav";
+        if not (image or (audio and kind ~= "image")) then return; end;
         local resolve = image_api();
         if type(resolve) ~= "function" or type(isfile) ~= "function" or not isfile(file) then return; end;
         return resolve(file);
     end);
     if ok and type(result) == "string" and result ~= "" then return result; end;
-    return nil, "Expected an available PNG or JPEG under Buried/";
+    return nil, "Unsupported or unavailable asset under Buried/";
+end;
+
+function setup:LocalImage(path)
+    return self:LoadAsset(path, "image");
 end;
 
 function files:CreateFolder(path)
